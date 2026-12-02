@@ -1,0 +1,239 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import React, { useMemo, useState } from 'react';
+import { call, monthStart, today, typeLabel, typeTree } from '../api.js';
+import { useAction, useLoad } from '../ui.jsx';
+
+const LIST = [
+  ['status', '장비 현황', '종류별, 상태별 장비 대수와 사용률'],
+  ['seal', '봉인 현황', '장비별 봉인번호와 봉인일자, 미봉인 장비'],
+  ['move', '이동 이력', '게임기구 변동 내역 양식으로 출력'],
+  ['repair', '수리 이력', '카드셔플기 및 전자슈 장애일지 양식으로 출력'],
+  ['card', '장비 이력 카드', '장비 한 대의 도입, 이동, 수리, 봉인 전체 기록'],
+  ['disposed', '폐기 장비', '폐기 처리한 장비와 폐기 사유']
+];
+const TITLE = { status: '슈, 셔플러 현황', seal: '봉인 현황', move: '게임기구 변동 내역', repair: '카드셔플기 및 전자슈 장애일지', card: '장비 이력 카드', disposed: '폐기 장비 목록' };
+
+export default function Reports({ user }) {
+  const [kind, setKind] = useState('move');
+  const [period, setPeriod] = useState({ from: monthStart(), to: today(), typeId: '' });
+  const [cardId, setCardId] = useState('');
+  const [types] = useLoad('types');
+  const tree = useMemo(() => typeTree(types || []), [types]);
+  const [run] = useAction();
+  const [csv, setCsv] = useState(null); // 현재 리포트의 표 데이터
+
+  const usesPeriod = kind === 'move' || kind === 'repair';
+  const title = TITLE[kind];
+  const printed = `출력일 ${today()} 출력자 ${user.name}`;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>리포트</h1>
+          <p>리포트를 고르고 조건을 정하면 미리보기가 나옵니다. 그대로 인쇄하거나 PDF, Excel로 저장할 수 있습니다.</p>
+        </div>
+        <div className="row">
+          <button className="btn" disabled={!csv} onClick={() => run(() => call('saveCsv', title, csv))}>Excel로 저장</button>
+          <button className="btn" onClick={() => run(() => call('print'))}>인쇄</button>
+          <button className="btn primary" onClick={() => run(() => call('savePdf', title))}>PDF로 저장</button>
+        </div>
+      </div>
+      <div className="split">
+        <nav className="report-list side" aria-label="리포트 종류" style={{ flexBasis: 240 }}>
+          {LIST.map(([k, n, d]) => (
+            <button key={k} className="report-item" aria-pressed={kind === k} onClick={() => { setKind(k); setCsv(null); }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>{n}</span><small>{d}</small>
+            </button>
+          ))}
+        </nav>
+        <section className="card grow print-area" aria-label="미리보기" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {(usesPeriod || kind === 'card' || kind === 'status' || kind === 'seal') && (
+            <div className="row no-print" style={{ paddingBottom: 16, borderBottom: '1px solid var(--line-2)' }}>
+              {usesPeriod && <>
+                <label className="row" style={{ fontWeight: 600 }}>기간<input className="filter" type="date" value={period.from} onChange={(e) => setPeriod({ ...period, from: e.target.value })} aria-label="시작일" /></label>
+                <span aria-hidden="true">~</span>
+                <input className="filter" type="date" value={period.to} onChange={(e) => setPeriod({ ...period, to: e.target.value })} aria-label="종료일" />
+              </>}
+              {kind !== 'card' && (
+                <select className="filter" aria-label="장비 종류" value={period.typeId} onChange={(e) => setPeriod({ ...period, typeId: e.target.value })}>
+                  <option value="">종류 전체</option>{tree.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+              )}
+              {kind === 'card' && <CardPicker value={cardId} onChange={setCardId} />}
+            </div>
+          )}
+          {kind === 'move' && <MoveDoc f={period} printed={printed} setCsv={setCsv} />}
+          {kind === 'repair' && <RepairDoc f={period} printed={printed} setCsv={setCsv} />}
+          {kind === 'status' && <StatusDoc printed={printed} setCsv={setCsv} />}
+          {kind === 'seal' && <SealDoc f={period} printed={printed} setCsv={setCsv} />}
+          {kind === 'card' && <CardDoc id={cardId} printed={printed} setCsv={setCsv} />}
+          {kind === 'disposed' && <DisposedDoc printed={printed} setCsv={setCsv} />}
+        </section>
+      </div>
+    </>
+  );
+}
+
+const Doc = ({ title, sub, count, printed, children }) => (
+  <div className="doc">
+    <div className="doc-title"><h2>{title}</h2>{sub && <p className="muted">{sub}</p>}</div>
+    <div className="doc-meta"><span>{count != null ? `총 ${count}건` : ''}</span><span>{printed}</span></div>
+    <div className="scroll-x">{children}</div>
+  </div>
+);
+const useCsv = (setCsv, head, rows) => { React.useEffect(() => { if (rows) setCsv([head, ...rows]); }, [JSON.stringify(rows)]); }; // eslint-disable-line
+
+function MoveDoc({ f, printed, setCsv }) {
+  const [list] = useLoad('moves', [{ ...f, asc: true }]);
+  const rows = list?.map((m) => [m.moved_at, m.asset_no, m.model, m.from_name || '신규', m.to_name, m.reason, m.note]);
+  const head = ['일시', '고유번호', '모델명', '비치 전 장소', '비치 후 장소', '이동 사유', '비고'];
+  useCsv(setCsv, head, rows);
+  return (
+    <Doc title="게임기구 변동 내역" sub={`기간 ${f.from} ~ ${f.to}`} count={rows?.length} printed={printed}>
+      <table className="form" style={{ minWidth: 720 }}>
+        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{(rows || []).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j === 0 ? 'nowrap' : ''} style={j === 1 ? { fontWeight: 700 } : undefined}>{c}</td>)}</tr>)}</tbody>
+      </table>
+      {rows && rows.length === 0 && <p className="empty">이 기간에 이동한 기록이 없습니다.</p>}
+    </Doc>
+  );
+}
+
+function RepairDoc({ f, printed, setCsv }) {
+  const [list] = useLoad('repairs', [{ ...f, asc: true }]);
+  const rows = list?.map((r) => [r.occurred_at, r.type_name, r.asset_no, r.seal_no || '', r.fault, r.result || (r.status === '완료' ? '' : `(${r.status} 중)`), r.assignee_dept || '', r.assignee_name || '']);
+  useCsv(setCsv, ['발생일시', '기구종류', '자산번호', '봉인번호', '장애내용', '조치결과', '소속', '성명', '서명'], rows);
+  return (
+    <Doc title="카드셔플기 및 전자슈 장애일지" sub={`기간 ${f.from} ~ ${f.to}`} count={rows?.length} printed={printed}>
+      <table className="form">
+        <thead>
+          <tr>
+            {['발생일시', '기구종류', '자산번호', '봉인번호', '장애내용', '조치결과'].map((h) => <th key={h} rowSpan="2">{h}</th>)}
+            <th colSpan="3" scope="colgroup">담당자</th>
+          </tr>
+          <tr><th>소속</th><th>성명</th><th>서명</th></tr>
+        </thead>
+        <tbody>{(rows || []).map((r, i) => (
+          <tr key={i}>
+            <td className="nowrap">{r[0]}</td><td className="nowrap">{r[1]}</td><td style={{ fontWeight: 700 }}>{r[2]}</td><td>{r[3]}</td>
+            <td>{r[4]}</td><td>{r[5]}</td><td className="nowrap">{r[6]}</td><td className="nowrap">{r[7]}</td><td className="sign" />
+          </tr>
+        ))}</tbody>
+      </table>
+      {rows && rows.length === 0 && <p className="empty">이 기간에 발생한 장애가 없습니다.</p>}
+      <p className="hint" style={{ marginTop: 10 }}>서명란은 출력한 뒤 담당자가 직접 서명합니다.</p>
+    </Doc>
+  );
+}
+
+function StatusDoc({ printed, setCsv }) {
+  const [rows] = useLoad('statusReport');
+  const data = (rows || []).map((r) => ({ ...r, total: r.inuse + r.repair + r.store }));
+  const max = Math.max(1, ...data.map((d) => d.total));
+  const sum = data.reduce((s, d) => ({ inuse: s.inuse + d.inuse, repair: s.repair + d.repair, store: s.store + d.store, total: s.total + d.total, unsealed: s.unsealed + d.unsealed }), { inuse: 0, repair: 0, store: 0, total: 0, unsealed: 0 });
+  const rate = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '-');
+  useCsv(setCsv, ['종류', '사용 중', '수리중', '보관', '합계', '사용률', '봉인 없음'], rows && data.map((d) => [d.name, d.inuse, d.repair, d.store, d.total, rate(d.inuse, d.total), d.unsealed]));
+  const seg = (n, bg, fg) => n > 0 && <span className="seg-b" style={{ width: `${(n / max) * 100}%`, background: bg, color: fg }}>{n}</span>;
+  return (
+    <Doc title="슈, 셔플러 현황" sub={`${today()} 기준, 창고와 정비실 포함`} printed={printed}>
+      <p style={{ fontSize: 15, marginBottom: 14 }}>전체 <strong>{sum.total}대</strong> 중 <strong>{sum.inuse}대</strong> 사용 중</p>
+      <div className="row" style={{ gap: 18, fontSize: 13, marginBottom: 10 }}>
+        <span className="legend"><i style={{ background: '#2F6B4F' }} />사용 중</span>
+        <span className="legend"><i style={{ background: '#C26A1B' }} />수리중</span>
+        <span className="legend"><i style={{ background: '#C9D3E4' }} />보관</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
+        {data.map((d) => (
+          <div key={d.id} className="bar" role="img" aria-label={`${d.name} 사용 중 ${d.inuse}, 수리중 ${d.repair}, 보관 ${d.store}`}>
+            <span>{d.name}</span>
+            <div className="track">{seg(d.inuse, '#2F6B4F', '#fff')}{seg(d.repair, '#C26A1B', '#fff')}{seg(d.store, '#C9D3E4', '#17201B')}</div>
+            <span style={{ width: 40, textAlign: 'right' }}>{d.total}대</span>
+          </div>
+        ))}
+      </div>
+      <table className="form" style={{ minWidth: 560 }}>
+        <thead><tr>{['종류', '사용 중', '수리중', '보관', '합계', '사용률', '봉인 없음'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>
+          {data.map((d) => <tr key={d.id}><td style={{ fontWeight: 600 }}>{d.name}</td><td>{d.inuse}</td><td>{d.repair}</td><td>{d.store}</td><td style={{ fontWeight: 600 }}>{d.total}</td><td>{rate(d.inuse, d.total)}</td><td>{d.unsealed}</td></tr>)}
+          <tr style={{ fontWeight: 700 }}><td>합계</td><td>{sum.inuse}</td><td>{sum.repair}</td><td>{sum.store}</td><td>{sum.total}</td><td>{rate(sum.inuse, sum.total)}</td><td>{sum.unsealed}</td></tr>
+        </tbody>
+      </table>
+      <p className="hint" style={{ marginTop: 10 }}>사용률은 테이블에 설치되어 사용 중인 대수를 전체 대수로 나눈 값입니다.</p>
+    </Doc>
+  );
+}
+
+function SealDoc({ f, printed, setCsv }) {
+  const [list] = useLoad('equipment', [{ typeId: f.typeId }]);
+  const rows = list && [...list].sort((a, b) => (!!a.seal_no - !!b.seal_no) || a.asset_no.localeCompare(b.asset_no))
+    .map((e) => [e.asset_no, typeLabel(e), e.model, e.seal_no || '미봉인', e.seal_date || '', e.location_name, e.status]);
+  const head = ['관리번호', '종류', '모델명', '봉인번호', '봉인일자', '위치', '상태'];
+  useCsv(setCsv, head, rows);
+  return (
+    <Doc title="봉인 현황" sub={`${today()} 기준`} count={rows?.length} printed={printed}>
+      <table className="form" style={{ minWidth: 640 }}>
+        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{(rows || []).map((r, i) => <tr key={i} style={r[3] === '미봉인' ? { background: 'var(--alert-bg)' } : undefined}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+      </table>
+    </Doc>
+  );
+}
+
+function CardPicker({ value, onChange }) {
+  const [list] = useLoad('equipment', [{ includeDisposed: true }]);
+  return (
+    <select className="filter" aria-label="장비" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">장비를 고르세요</option>{(list || []).map((e) => <option key={e.id} value={e.id}>{e.asset_no} {e.type_name}</option>)}
+    </select>
+  );
+}
+
+function CardDoc({ id, printed, setCsv }) {
+  const [h] = useLoad('history', [Number(id)], []);
+  const ok = id && h?.equipment;
+  const rows = ok ? [
+    ...h.moves.map((m) => [m.moved_at, '이동', `${m.from_name || '신규'} → ${m.to_name}`, m.reason + (m.note ? `, ${m.note}` : '')]),
+    ...h.repairs.map((r) => [r.occurred_at, '수리', r.fault, `${r.status}${r.result ? `, ${r.result}` : ''}`]),
+    ...h.seals.map((s) => [s.event_date, '봉인', `${s.kind} ${s.seal_no}`, s.reason || s.memo || ''])
+  ].sort((a, b) => a[0].localeCompare(b[0])) : null;
+  useCsv(setCsv, ['일시', '구분', '내용', '비고'], rows);
+  if (!id) return <p className="empty">위에서 장비를 고르세요.</p>;
+  if (!ok) return null;
+  const e = h.equipment;
+  return (
+    <Doc title="장비 이력 카드" sub={`${e.asset_no} ${typeLabel(e)}`} count={rows.length} printed={printed}>
+      <table className="form" style={{ marginBottom: 16 }}>
+        <tbody>
+          <tr><th>관리번호</th><td>{e.asset_no}</td><th>종류</th><td>{typeLabel(e)}</td></tr>
+          <tr><th>제조사</th><td>{e.maker}</td><th>모델명</th><td>{e.model}</td></tr>
+          <tr><th>제조번호</th><td>{e.serial}</td><th>도입일자</th><td>{e.intro_date}</td></tr>
+          <tr><th>봉인번호</th><td>{e.seal_no || '미봉인'}</td><th>봉인일자</th><td>{e.seal_date}</td></tr>
+          <tr><th>현재 위치</th><td>{e.location_name}</td><th>상태</th><td>{e.status}</td></tr>
+        </tbody>
+      </table>
+      <table className="form">
+        <thead><tr><th>일시</th><th>구분</th><th>내용</th><th>비고</th></tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j === 0 ? 'nowrap' : ''}>{c}</td>)}</tr>)}</tbody>
+      </table>
+    </Doc>
+  );
+}
+
+function DisposedDoc({ printed, setCsv }) {
+  const [list] = useLoad('equipment', [{ status: '폐기', includeDisposed: true }]);
+  const head = ['관리번호', '종류', '제조사', '모델명', '제조번호', '도입일자', '메모 (폐기 사유)'];
+  const rows = list?.map((e) => [e.asset_no, typeLabel(e), e.maker, e.model, e.serial, e.intro_date, e.memo]);
+  useCsv(setCsv, head, rows);
+  return (
+    <Doc title="폐기 장비 목록" sub={`${today()} 기준`} count={rows?.length} printed={printed}>
+      <table className="form" style={{ minWidth: 640 }}>
+        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{(rows || []).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+      </table>
+      {rows && rows.length === 0 && <p className="empty">폐기한 장비가 없습니다.</p>}
+    </Doc>
+  );
+}

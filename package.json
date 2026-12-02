@@ -1,0 +1,67 @@
+{
+  "name": "table-equip",
+  "productName": "테이블 장비 관리",
+  "version": "1.0.0",
+  "description": "카지노 테이블 장비(슈, 셔플러) 관리 시스템",
+  "author": "TheFineSoft <littlemadoros@makerjeju.com>",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env VITE_DEV=1 electron .\"",
+    "build": "vite build",
+    "start": "electron .",
+    "dist": "vite build && electron-builder --win --x64",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans-kr": "^5.0.0",
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.7.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "vite": "^5.4.11",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.thefinesoft.tableequip",
+    "productName": "테이블 장비 관리",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TableEquip-${version}-setup.exe"
+    },
+    "portable": {
+      "artifactName": "TableEquip-${version}-portable.exe"
+    }
+  },
+  "license": "MPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/littlemadoros/Table-Equipment-OOS.git"
+  },
+  "homepage": "https://github.com/littlemadoros/Table-Equipment-OOS"
+}
