@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { call } from './api.js';
+import { t } from './i18n.js';
 
 // ---- 아이콘 (선 아이콘) ----
 const I = ({ d, size = 18, children }) => (
@@ -29,7 +30,7 @@ export const Logo = ({ size = 28 }) => (
   </svg>
 );
 
-export const Pill = ({ value }) => <span className={`pill ${String(value || '').replace(/\s+/g, '-')}`}>{value}</span>;
+export const Pill = ({ value }) => <span className={`pill ${String(value || '').replace(/\s+/g, '-')}`}>{t(value)}</span>;
 
 // ---- 토스트 ----
 const ToastCtx = createContext(() => {});
@@ -82,7 +83,7 @@ export function Modal({ title, onClose, children, wide }) {
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h2 className="title">{title}</h2>
-          <button className="btn sm" onClick={onClose}>닫기</button>
+          <button className="btn sm" onClick={onClose}>{t('닫기')}</button>
         </div>
         {children}
       </div>
@@ -97,10 +98,21 @@ export const Field = ({ label, children, hint, className = '' }) => (
 export function Tabs({ items, value, onChange, label }) {
   return (
     <div className="tabs" role="tablist" aria-label={label}>
-      {items.map(([k, v]) => <button key={k} role="tab" className="tab" aria-selected={value === k} onClick={() => onChange(k)}>{v}</button>)}
+      {items.map(([k, v]) => <button key={k} role="tab" className="tab" aria-selected={value === k} onClick={() => onChange(k)}>{t(v)}</button>)}
     </div>
   );
 }
 
 // 위치 종류에 따른 칩 모양
 export const locChip = (kind) => (kind === 'table' ? 'to-table' : kind === 'repair' ? 'to-repair' : 'to-store');
+
+// 로그인 화면과 환경설정에서 쓰는 언어 선택
+export function LangSwitch({ lang, onChange, dark }) {
+  return (
+    <div className={`seg ${dark ? 'dark' : ''}`} role="radiogroup" aria-label="Language / 언어">
+      {[['ko', '한국어'], ['en', 'English']].map(([k, v]) => (
+        <button key={k} type="button" role="radio" aria-checked={lang === k} aria-selected={lang === k} onClick={() => onChange(k)}>{v}</button>
+      ))}
+    </div>
+  );
+}

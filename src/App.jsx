@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { call } from './api.js';
+import { t, getLang, setLang } from './i18n.js';
 import { Icon, Logo, ToastProvider, useLoad, Modal, Field, useAction } from './ui.jsx';
 import Login from './pages/Login.jsx';
 import FloorPlan from './pages/FloorPlan.jsx';
@@ -21,58 +22,59 @@ const MENU = [
   ['settings', '환경설정', Icon.settings]
 ];
 
+
 function PasswordModal({ forced, onDone, onClose }) {
   const [f, setF] = useState({ cur: '', next: '', again: '' });
   const [err, setErr] = useState('');
   const [run, busy] = useAction();
   const submit = async (e) => {
     e.preventDefault();
-    if (f.next !== f.again) { setErr('새 비밀번호가 서로 다릅니다.'); return; }
-    const u = await run(() => call('changePassword', f.cur, f.next), '비밀번호를 바꿨습니다.');
+    if (f.next !== f.again) { setErr(t('새 비밀번호가 서로 다릅니다.')); return; }
+    const u = await run(() => call('changePassword', f.cur, f.next), t('비밀번호를 바꿨습니다.'));
     if (u) onDone(u);
   };
   return (
-    <Modal title="비밀번호 변경" onClose={forced ? () => {} : onClose}>
-      {forced && <p className="muted">처음 로그인했거나 비밀번호가 초기화되었습니다. 새 비밀번호를 정해야 계속할 수 있습니다.</p>}
+    <Modal title={t('비밀번호 변경')} onClose={forced ? () => {} : onClose}>
+      {forced && <p className="muted">{t('처음 로그인했거나 비밀번호가 초기화되었습니다. 새 비밀번호를 정해야 계속할 수 있습니다.')}</p>}
       <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <Field label="현재 비밀번호"><input type="password" value={f.cur} onChange={(e) => setF({ ...f, cur: e.target.value })} autoFocus /></Field>
-        <Field label="새 비밀번호" hint="4자 이상"><input type="password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
-        <Field label="새 비밀번호 확인"><input type="password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} /></Field>
+        <Field label={t('현재 비밀번호')}><input type="password" value={f.cur} onChange={(e) => setF({ ...f, cur: e.target.value })} autoFocus /></Field>
+        <Field label={t('새 비밀번호')} hint={t('4자 이상')}><input type="password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+        <Field label={t('새 비밀번호 확인')}><input type="password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} /></Field>
         {err && <p className="error" role="alert">{err}</p>}
-        <button className="btn primary" disabled={busy}>비밀번호 변경</button>
+        <button className="btn primary" disabled={busy}>{t('비밀번호 변경')}</button>
       </form>
     </Modal>
   );
 }
 
-function Shell({ user, setUser }) {
+function Shell({ user, setUser, lang, onLang }) {
   const [page, setPage] = useState('floor');
   const [params, setParams] = useState({});
   const [pwOpen, setPwOpen] = useState(false);
   const [dash, reloadDash] = useLoad('dashboard', [], [page]);
   const go = useCallback((p, prm = {}) => { setPage(p); setParams(prm); }, []);
   const logout = async () => { await call('logout'); setUser(null); };
-  const props = { user, go, params, refreshNav: reloadDash };
+  const props = { user, go, params, refreshNav: reloadDash, lang, onLang };
 
   return (
     <div className="shell">
-      <nav className="nav" aria-label="주 메뉴">
-        <div className="brand"><Logo /><div><b>테이블 장비 관리</b><small>TheFineSoft</small></div></div>
+      <nav className="nav" aria-label={t('주 메뉴')}>
+        <div className="brand"><Logo /><div><b>{t('테이블 장비 관리')}</b><small>TheFineSoft</small></div></div>
         <div className="nav-list">
           {MENU.map(([k, label, Ic]) => (
             <button key={k} className="nav-item" aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>
-              <Ic />{label}
+              <Ic />{t(label)}
               {k === 'repairs' && dash?.openRepairs > 0 && <span className="nav-badge">{dash.openRepairs}</span>}
-              {k === 'register' && dash?.unsealed > 0 && <span className="nav-badge" title="봉인 없는 장비">{dash.unsealed}</span>}
+              {k === 'register' && dash?.unsealed > 0 && <span className="nav-badge" title={t('봉인 없는 장비')}>{dash.unsealed}</span>}
             </button>
           ))}
         </div>
         <div className="nav-user">
           <div className="avatar">{user.name.slice(0, 1)}</div>
-          <button className="who" style={{ background: 'none', border: 0, textAlign: 'left', cursor: 'pointer', padding: 0 }} onClick={() => setPwOpen(true)} title="비밀번호 변경">
-            <span style={{ fontWeight: 600 }}>{user.name}</span><small>{user.dept || user.role}</small>
+          <button className="who" style={{ background: 'none', border: 0, textAlign: 'left', cursor: 'pointer', padding: 0 }} onClick={() => setPwOpen(true)} title={t('비밀번호 변경')}>
+            <span style={{ fontWeight: 600 }}>{user.name}</span><small>{user.dept || t(user.role)}</small>
           </button>
-          <button className="icon-btn" aria-label="로그아웃" onClick={logout}><Icon.logout /></button>
+          <button className="icon-btn" aria-label={t('로그아웃')} onClick={logout}><Icon.logout /></button>
         </div>
       </nav>
       <main className="main">
@@ -92,7 +94,10 @@ function Shell({ user, setUser }) {
 
 export default function App() {
   const [user, setUser] = useState(undefined);
+  const [lang, setLangState] = useState(getLang());
+  const onLang = (l) => { setLang(l); setLangState(l); };
+  useEffect(() => { setLang(getLang()); document.title = t('테이블 장비 관리'); }, [lang]);
   useEffect(() => { call('me').then(setUser).catch(() => setUser(null)); }, []);
   if (user === undefined) return null;
-  return <ToastProvider>{user ? <Shell user={user} setUser={setUser} /> : <Login onLogin={setUser} />}</ToastProvider>;
+  return <ToastProvider>{user ? <Shell key={lang} user={user} setUser={setUser} lang={lang} onLang={onLang} /> : <Login key={lang} onLogin={setUser} lang={lang} onLang={onLang} />}</ToastProvider>;
 }

@@ -4,6 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { call, typeLabel } from '../api.js';
 import { useLoad, useAction } from '../ui.jsx';
+import { t as T } from '../i18n.js';
 
 export const SHAPES = {
   bj: { w: 130, h: 80, r: '8px 8px 65px 65px', label: '블랙잭 (반원)' },
@@ -77,38 +78,38 @@ export default function FloorPlan({ user, go, dash }) {
     <>
       <div className="page-head">
         <div>
-          <h1>배치도</h1>
-          <p>슈와 셔플러가 어느 테이블에 설치되어 있는지 보여 줍니다. 테이블을 누르면 설치된 장비와 봉인 정보가 열립니다.</p>
+          <h1>{T('배치도')}</h1>
+          <p>{T('슈와 셔플러가 어느 테이블에 설치되어 있는지 보여 줍니다. 테이블을 누르면 설치된 장비와 봉인 정보가 열립니다.')}</p>
         </div>
         <div className="row">
           {floors.length > 1 && (
-            <div className="seg dark" role="tablist" aria-label="플로어">
-              {floors.map((f) => <button key={f} role="tab" aria-selected={floor === f} onClick={() => { setFloor(f); setPicked(null); }}>{f}</button>)}
+            <div className="seg dark" role="tablist" aria-label={T('플로어')}>
+              {floors.map((f) => <button key={f} role="tab" aria-selected={floor === f} onClick={() => { setFloor(f); setPicked(null); }}>{T(f)}</button>)}
             </div>
           )}
           {user.role === '관리자' && (editing
-            ? <button className="btn primary" onClick={finishEdit}>위치 편집 끝내기</button>
-            : <button className="btn" style={{ borderColor: 'var(--ink)' }} onClick={() => setEditing(true)}>위치 편집</button>)}
+            ? <button className="btn primary" onClick={finishEdit}>{T('위치 편집 끝내기')}</button>
+            : <button className="btn" style={{ borderColor: 'var(--ink)' }} onClick={() => setEditing(true)}>{T('위치 편집')}</button>)}
         </div>
       </div>
 
       <div className="split">
-        <section className="card grow" aria-label="플로어 도면" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <section className="card grow" aria-label={T('플로어 도면')} style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="row" style={{ gap: 18, color: 'var(--ink-2)' }}>
             {types.filter((t) => t.active && (t.parent_id || !types.some((c) => c.parent_id === t.id))).map((t) => (
-              <span key={t.id} className="legend"><i style={{ background: kindColor(types, t.id) }} />{t.name}</span>
+              <span key={t.id} className="legend"><i style={{ background: kindColor(types, t.id) }} />{T(t.name)}</span>
             ))}
             <span className="row" style={{ marginLeft: 'auto' }}>
-              <span className="chip">이 플로어 설치 {installed}대</span>
-              <button className="chip to-repair" style={{ cursor: 'pointer' }} onClick={() => go('repairs')}>정비실 {dash?.repairRoom ?? 0}대</button>
-              <button className="chip to-store" style={{ cursor: 'pointer' }} onClick={() => go('register')}>창고 {dash?.store ?? 0}대</button>
+              <span className="chip">{T('이 플로어 설치 {n}대', { n: installed })}</span>
+              <button className="chip to-repair" style={{ cursor: 'pointer' }} onClick={() => go('repairs')}>{T('정비실 {n}대', { n: dash?.repairRoom ?? 0 })}</button>
+              <button className="chip to-store" style={{ cursor: 'pointer' }} onClick={() => go('register')}>{T('창고 {n}대', { n: dash?.store ?? 0 })}</button>
             </span>
           </div>
-          {editing && <p className="hint">테이블을 끌어서 위치를 옮기세요. 놓는 즉시 저장됩니다. 테이블 추가와 이름 변경은 환경설정의 장소 탭에서 합니다.</p>}
+          {editing && <p className="hint">{T('테이블을 끌어서 위치를 옮기세요. 놓는 즉시 저장됩니다. 테이블 추가와 이름 변경은 환경설정의 장소 탭에서 합니다.')}</p>}
           <div ref={box} style={{ height: 500 * scale }}>
             <div className={`floor ${editing ? 'editing' : ''}`} onPointerMove={onMoveP} onPointerUp={onUp} style={{ transform: `scale(${scale})`, transformOrigin: '0 0' }}>
-              {zones.map(([z, p]) => <span key={z} className="zone-label" style={{ left: p.x, top: Math.max(4, p.y - 26) }}>{z}</span>)}
-              {shown.length === 0 && <p className="empty">이 플로어에 테이블이 없습니다. 환경설정의 장소 탭에서 테이블을 추가하세요.</p>}
+              {zones.map(([z, p]) => <span key={z} className="zone-label" style={{ left: p.x, top: Math.max(4, p.y - 26) }}>{T(z)}</span>)}
+              {shown.length === 0 && <p className="empty">{T('이 플로어에 테이블이 없습니다. 환경설정의 장소 탭에서 테이블을 추가하세요.')}</p>}
               {shown.map((t) => {
                 const s = SHAPES[t.shape] || SHAPES.sb;
                 const p = pos[t.id] || t;
@@ -117,11 +118,11 @@ export default function FloorPlan({ user, go, dash }) {
                 return (
                   <button key={t.id} className={`spot ${e ? '' : 'empty'} ${picked === t.id ? 'on' : ''}`}
                     style={{ left: p.x, top: p.y, width: s.w, height: s.h, borderRadius: s.r, touchAction: 'none' }}
-                    aria-pressed={picked === t.id} aria-label={`${t.name} 테이블, ${e ? `${e.type_name} ${e.asset_no} 설치` : '장비 없음'}`}
+                    aria-pressed={picked === t.id} aria-label={e ? T('{name} 테이블, {type} {no} 설치', { name: t.name, type: T(e.type_name), no: e.asset_no }) : T('{name} 테이블, 장비 없음', { name: t.name })}
                     onPointerDown={(ev) => onDown(ev, t)} onClick={() => !drag.current && setPicked(t.id)}>
                     <b>{t.name}</b>
-                    {e ? <span className="eq" style={{ background: kindColor(types, e.type_id) }}>{e.asset_no}{list.length > 1 ? ` 외 ${list.length - 1}` : ''}</span>
-                      : <span style={{ fontSize: 12 }} className="muted">장비 없음</span>}
+                    {e ? <span className="eq" style={{ background: kindColor(types, e.type_id) }}>{e.asset_no}{list.length > 1 ? T(' 외 {n}', { n: list.length - 1 }) : ''}</span>
+                      : <span style={{ fontSize: 12 }} className="muted">{T('장비 없음')}</span>}
                   </button>
                 );
               })}
@@ -129,18 +130,18 @@ export default function FloorPlan({ user, go, dash }) {
           </div>
         </section>
 
-        <aside className="card card-pad side" aria-label="선택한 테이블의 장비" style={{ gap: 16 }}>
-          {!sel && <p className="muted">테이블을 누르면 설치된 장비가 여기에 나옵니다.</p>}
+        <aside className="card card-pad side" aria-label={T('선택한 테이블의 장비')} style={{ gap: 16 }}>
+          {!sel && <p className="muted">{T('테이블을 누르면 설치된 장비가 여기에 나옵니다.')}</p>}
           {sel && (
             <>
               <div>
-                <div className="muted" style={{ fontSize: 13 }}>{sel.zone || sel.floor}</div>
-                <h2 style={{ fontSize: 26, marginTop: 2 }}>{sel.name} 테이블</h2>
+                <div className="muted" style={{ fontSize: 13 }}>{T(sel.zone || sel.floor)}</div>
+                <h2 style={{ fontSize: 26, marginTop: 2 }}>{T('{name} 테이블', { name: sel.name })}</h2>
               </div>
               {at(sel.id).length === 0 && (
                 <>
-                  <p style={{ lineHeight: 1.6, color: 'var(--ink-2)' }}>이 테이블에는 설치된 슈나 셔플러가 없습니다. 창고의 장비를 이 테이블로 옮기려면 이동 등록을 하세요.</p>
-                  <button className="btn primary" onClick={() => go('moves', { toLoc: sel.id })}>이동 등록</button>
+                  <p style={{ lineHeight: 1.6, color: 'var(--ink-2)' }}>{T('이 테이블에는 설치된 슈나 셔플러가 없습니다. 창고의 장비를 이 테이블로 옮기려면 이동 등록을 하세요.')}</p>
+                  <button className="btn primary" onClick={() => go('moves', { toLoc: sel.id })}>{T('이동 등록')}</button>
                 </>
               )}
               {at(sel.id).map((e) => (
@@ -151,19 +152,19 @@ export default function FloorPlan({ user, go, dash }) {
                       <span className="pill" style={{ background: '#F1F4F0', color: kindColor(types, e.type_id) }}>{typeLabel(e)}</span>
                     </div>
                     <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: '76px minmax(0,1fr)', rowGap: 8, columnGap: 12 }}>
-                      <dt className="muted">제조사</dt><dd style={{ margin: 0 }}>{e.maker || '-'}</dd>
-                      <dt className="muted">모델명</dt><dd style={{ margin: 0 }}>{e.model || '-'}</dd>
-                      <dt className="muted">제조번호</dt><dd style={{ margin: 0 }}>{e.serial || '-'}</dd>
-                      <dt className="muted">도입일자</dt><dd style={{ margin: 0 }}>{e.intro_date || '-'}</dd>
+                      <dt className="muted">{T('제조사')}</dt><dd style={{ margin: 0 }}>{e.maker || '-'}</dd>
+                      <dt className="muted">{T('모델명')}</dt><dd style={{ margin: 0 }}>{e.model || '-'}</dd>
+                      <dt className="muted">{T('제조번호')}</dt><dd style={{ margin: 0 }}>{e.serial || '-'}</dd>
+                      <dt className="muted">{T('도입일자')}</dt><dd style={{ margin: 0 }}>{e.intro_date || '-'}</dd>
                     </dl>
                     <div style={{ background: '#F7F9F6', borderRadius: 8, padding: 12, display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '4px 12px' }}>
-                      <span className="muted" style={{ fontSize: 13 }}>봉인번호</span><span className="muted" style={{ fontSize: 13 }}>봉인일자</span>
-                      <strong>{e.seal_no || '없음'}</strong><strong>{e.seal_date || '-'}</strong>
+                      <span className="muted" style={{ fontSize: 13 }}>{T('봉인번호')}</span><span className="muted" style={{ fontSize: 13 }}>{T('봉인일자')}</span>
+                      <strong>{e.seal_no || T('없음')}</strong><strong>{e.seal_date || '-'}</strong>
                     </div>
                   </div>
                   <div className="btn-row">
-                    <button className="btn primary" onClick={() => go('repairs', { equipId: e.id })}>수리 접수</button>
-                    <button className="btn outline" onClick={() => go('moves', { equipId: e.id })}>이동 등록</button>
+                    <button className="btn primary" onClick={() => go('repairs', { equipId: e.id })}>{T('수리 접수')}</button>
+                    <button className="btn outline" onClick={() => go('moves', { equipId: e.id })}>{T('이동 등록')}</button>
                   </div>
                 </div>
               ))}

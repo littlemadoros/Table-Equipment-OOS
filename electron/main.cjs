@@ -6,10 +6,12 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const D = require('./db.cjs');
+const { tr } = require('./messages.cjs');
 
 let win = null;
 let db = null;
 let session = null; // 로그인한 사용자
+let lang = 'ko'; // 화면 언어 (오류 메시지와 대화상자용)
 
 const dataDir = () => app.getPath('userData');
 const dbPath = () => path.join(dataDir(), 'table-equipment.db');
@@ -37,7 +39,7 @@ async function backupTo(dir) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1024, minHeight: 680,
-    title: '테이블 장비 관리',
+    title: tr(lang, '테이블 장비 관리'),
     backgroundColor: '#EEF1EC',
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -53,7 +55,8 @@ const needAdmin = () => { const s = needLogin(); if (s.role !== '관리자') thr
 
 // ---- API 표 ----
 const api = {
-  // 세션
+  // 세션, 언어
+  setLang: (l) => { lang = l === 'en' ? 'en' : 'ko'; if (win) win.setTitle(tr(lang, '테이블 장비 관리')); return lang; },
   login: (u, p) => (session = D.login(db, u, p)),
   logout: () => { session = null; },
   me: () => session,
@@ -112,7 +115,7 @@ const api = {
   backupNow: async () => { needAdmin(); return backupTo(readSettings().backupDir || defaultBackupDir()); },
   restore: async () => {
     needAdmin();
-    const r = await dialog.showOpenDialog(win, { filters: [{ name: '백업 파일', extensions: ['db'] }], properties: ['openFile'] });
+    const r = await dialog.showOpenDialog(win, { filters: [{ name: tr(lang, '백업 파일'), extensions: ['db'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return false;
     const src = r.filePaths[0];
     // 복원 전에 현재 데이터를 한 번 더 백업한다
@@ -149,12 +152,12 @@ const api = {
 
 ipcMain.handle('api', async (_e, method, args) => {
   const fn = api[method];
-  if (!fn) return { ok: false, error: `알 수 없는 요청: ${method}` };
+  if (!fn) return { ok: false, error: tr(lang, `알 수 없는 요청: ${method}`) };
   try {
     return { ok: true, data: await fn(...(args || [])) };
   } catch (err) {
     if (!(err instanceof D.AppError)) console.error(err);
-    return { ok: false, error: err instanceof D.AppError ? err.message : `처리 중 오류가 났습니다: ${err.message}` };
+    return { ok: false, error: tr(lang, err instanceof D.AppError ? err.message : `처리 중 오류가 났습니다: ${err.message}`) };
   }
 });
 

@@ -1,10 +1,13 @@
 # 테이블 장비 관리
 
+**한국어** | [English](README.en.md)
+
 카지노 테이블 장비(슈, 셔플러)의 등록, 봉인, 이동, 수리, 배치를 기록하는 단일 PC용 데스크톱 프로그램입니다.
 Electron + React(Vite) + SQLite(better-sqlite3)로 만들었습니다.
 
-- **내려받기**: [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases)에서 포터블 실행 파일(`TableEquip-1.0.0-portable.exe`)을 받아 바로 실행하세요. 설치와 인터넷 연결이 필요 없습니다.
-- **사용설명서**: [docs/사용설명서.md](docs/사용설명서.md)
+- **내려받기**: [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases)에서 포터블 실행 파일(`TableEquip-1.1.0-portable.exe`)을 받아 바로 실행하세요. 설치와 인터넷 연결이 필요 없습니다.
+- **사용설명서**: [한국어](docs/사용설명서.md) | [English](docs/user-manual.en.md)
+- **화면 언어**: 한국어와 English를 지원합니다. 로그인 화면 오른쪽 위나 환경설정 › 화면 언어에서 바꿉니다.
 
 ## 소스에서 빌드
 
@@ -32,7 +35,7 @@ npx electron-builder --win portable --x64   # 포터블 exe만 만들기
 | 수리 관리 | 접수 → 진행 → 완료 보드, 담당자·업체·비용 |
 | 배치도 | 플로어별 테이블 자리와 설치된 장비, 관리자는 위치를 끌어서 편집 |
 | 리포트 | 장비 현황, 봉인 현황, 게임기구 변동 내역, 카드셔플기 및 전자슈 장애일지, 장비 이력 카드, 폐기 장비. 인쇄, PDF, Excel(CSV) 저장 |
-| 환경설정 | 사용자(아이디, 성명, 소속, 권한), 장소(테이블, 창고, 정비실), 백업과 복원 |
+| 환경설정 | 사용자(아이디, 성명, 소속, 권한), 장소(테이블, 창고, 정비실), 백업과 복원, 화면 언어(한국어, English) |
 
 ## 업무 규칙
 
@@ -51,6 +54,8 @@ npx electron-builder --win portable --x64   # 포터블 exe만 만들기
 - **게임기구 변동 내역**: 일시, 고유번호(관리번호), 모델명, 비치 전 장소, 비치 후 장소, 이동 사유, 비고
 - **카드셔플기 및 전자슈 장애일지**: 발생일시, 기구종류, 자산번호(관리번호), 봉인번호, 장애내용, 조치결과, 담당자(소속, 성명, 서명). 서명란은 비워서 출력하고 담당자가 직접 서명합니다. 소속과 성명은 사용자 등록 정보에서 가져옵니다.
 
+화면 언어를 English로 바꾸면 리포트 제목과 열 이름도 영어로 출력됩니다(Gaming Equipment Movement Log, Card Shuffler & Electronic Shoe Fault Log). 직접 입력한 이름, 메모, 장애 내용은 입력한 그대로 나옵니다.
+
 ## 데이터와 백업
 
 - DB 파일: `%APPDATA%\테이블 장비 관리\table-equipment.db`
@@ -62,11 +67,13 @@ npx electron-builder --win portable --x64   # 포터블 exe만 만들기
 ```
 electron/
   main.cjs      창, 로그인 세션, IPC, 백업·복원, PDF·CSV 저장
+  messages.cjs  오류 메시지 영어판
   preload.cjs   window.api.call(메서드, ...인자)
   db.cjs        SQLite 스키마, 초기 데이터, 업무 규칙
 src/
   App.jsx       메뉴와 화면 전환, 비밀번호 변경
-  ui.jsx        아이콘, 토스트, 모달, 공통 훅
+  ui.jsx        아이콘, 토스트, 모달, 공통 훅, 언어 선택
+  i18n.js       화면 언어 (한국어 문구를 키로 쓰고, 영어는 i18n.en.js 사전에서 찾음)
   styles.css    디자인 토큰과 화면 스타일, 인쇄 스타일
   pages/        Login, FloorPlan, Register, Moves, Repairs, Reports, Settings
 ```

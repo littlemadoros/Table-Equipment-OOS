@@ -3,11 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import React, { useState } from 'react';
 import { call } from '../api.js';
-import { Logo } from '../ui.jsx';
+import { Logo, LangSwitch } from '../ui.jsx';
+import { t } from '../i18n.js';
 
 const KEY = 'table-equip.username';
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, lang, onLang }) {
   const saved = (() => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } })();
   const [username, setUsername] = useState(saved);
   const [password, setPassword] = useState('');
@@ -48,28 +49,29 @@ export default function Login({ onLogin }) {
           <circle cx="452" cy="60" r="14" fill="#B7862E" />
         </svg>
         <div>
-          <p className="big">슈와 셔플러 한 대의 도입부터 봉인, 수리, 이동까지 한곳에 기록합니다.</p>
-          <p style={{ marginTop: 12, color: 'var(--felt-muted)', lineHeight: 1.7 }}>이 PC에만 저장되는 로컬 데이터베이스를 사용합니다.</p>
+          <p className="big">{t('슈와 셔플러 한 대의 도입부터 봉인, 수리, 이동까지 한곳에 기록합니다.')}</p>
+          <p style={{ marginTop: 12, color: 'var(--felt-muted)', lineHeight: 1.7 }}>{t('이 PC에만 저장되는 로컬 데이터베이스를 사용합니다.')}</p>
         </div>
       </section>
       <main className="login-form">
         <form onSubmit={submit}>
+          <div style={{ alignSelf: 'flex-end' }}><LangSwitch lang={lang} onChange={onLang} /></div>
           <div>
-            <h1 style={{ fontSize: 28 }}>테이블 장비 관리</h1>
-            <p className="muted" style={{ marginTop: 6, fontSize: 15 }}>아이디와 비밀번호를 입력하세요.</p>
+            <h1 style={{ fontSize: 28 }}>{t('테이블 장비 관리')}</h1>
+            <p className="muted" style={{ marginTop: 6, fontSize: 15 }}>{t('아이디와 비밀번호를 입력하세요.')}</p>
           </div>
-          <label className="field">아이디
+          <label className="field">{t('아이디')}
             <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus={!saved} />
           </label>
-          <label className="field">비밀번호
+          <label className="field">{t('비밀번호')}
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" autoFocus={!!saved}
               aria-describedby={error ? 'login-err' : undefined} style={error ? { borderColor: 'var(--danger-strong)' } : undefined} />
             {error && <span id="login-err" className="error" role="alert" style={{ fontWeight: 400 }}>{error}</span>}
           </label>
-          <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />아이디 기억하기</label>
-          <button className="btn primary" style={{ minHeight: 50, fontSize: 16 }} disabled={busy || !username || !password}>로그인</button>
-          <p className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>비밀번호를 잊었다면 관리자에게 초기화를 요청하세요.</p>
-          <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>v1.0.0<br />제작: TheFineSoft · 기획: Littlemadoros · 문의: littlemadoros@makerjeju.com</p>
+          <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{t('아이디 기억하기')}</label>
+          <button className="btn primary" style={{ minHeight: 50, fontSize: 16 }} disabled={busy || !username || !password}>{t('로그인')}</button>
+          <p className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>{t('비밀번호를 잊었다면 관리자에게 초기화를 요청하세요.')}</p>
+          <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>v1.1.0<br />{t('제작: TheFineSoft · 기획: Littlemadoros · 문의: littlemadoros@makerjeju.com')}</p>
         </form>
       </main>
     </div>
