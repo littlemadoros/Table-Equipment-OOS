@@ -107,7 +107,7 @@ test('먼저 교체한 뒤 접수해도 장애가 난 테이블이 남는다', (
   const { db, add, move, where } = setup();
   const a = add('SH-001', 'S-1'); const b = add('SH-002', 'S-2');
   move(a, 'BJ-01', '2026-02-01 10:00');
-  move(b, 'BJ-01', '2026-02-02 21:20', { bumpExisting: true });
+  move(b, 'BJ-01', '2026-02-02 21:20', { bumpIds: [a] });
   D.createRepair(db, { equipId: a, fault: 'x', occurredAt: '2026-02-02 21:15' }, 1);
   assert.equal(D.listRepairs(db)[0].from_name, 'BJ-01');
   assert.equal(D.listMoves(db)[0].moved_at, '2026-02-02 21:20');
@@ -118,7 +118,7 @@ test('이동 취소: 최근 것만, 교체는 한꺼번에', () => {
   const { db, add, move, where } = setup();
   const a = add('SH-001', 'S-1'); const b = add('SH-002', 'S-2');
   move(a, 'BJ-01', '2026-02-01 10:00');
-  move(b, 'BJ-01', '2026-02-02 10:00', { bumpExisting: true });
+  move(b, 'BJ-01', '2026-02-02 10:00', { bumpIds: [a] });
   const ms = D.listMoves(db);
   const first = ms.find((m) => m.moved_at === '2026-02-01 10:00');
   no(() => D.cancelMove(db, first.id, '실수', 1), /최근 이동부터/);
@@ -129,6 +129,29 @@ test('이동 취소: 최근 것만, 교체는 한꺼번에', () => {
   assert.equal(D.listMoves(db, { includeCanceled: true }).length, 3);
   D.cancelMove(db, first.id, '실수', 1);
   assert.equal(where(a), '창고/보관');
+});
+
+test('고른 장비만 회수하고 나머지는 테이블에 함께 둔다', () => {
+  const { db, T, add, move, where } = setup();
+  const sh = add('SH-001', 'S-1'); const su = add('SU-001', 'S-2', { type_id: T['엔젤슈'] }); const su2 = add('SU-002', 'S-3', { type_id: T['비슈'] });
+  move(sh, 'BJ-01', '2026-02-01 10:00'); move(su, 'BJ-01', '2026-02-01 10:10');
+  assert.deepEqual([where(sh), where(su)], ['BJ-01/사용중', 'BJ-01/사용중']);
+  move(su2, 'BJ-01', '2026-02-02 10:00', { bumpIds: [su] });
+  assert.deepEqual([where(sh), where(su), where(su2)], ['BJ-01/사용중', '창고/보관', 'BJ-01/사용중']);
+});
+
+test('현장 조치: 옮기지 않고 완료로 남기며, 취소해도 위치가 그대로다', () => {
+  const { db, add, move, where } = setup();
+  const a = add('SH-001', 'S-1'); move(a, 'BJ-01', '2026-02-01 10:00');
+  const base = { equipId: a, fault: '카드 걸림', onSite: true, occurredAt: '2026-02-02 10:00' };
+  no(() => D.createRepair(db, base, 1), /조치 결과/);
+  no(() => D.createRepair(db, { ...base, result: '제거', doneAt: '2026-02-02 09:00' }, 1), /발생일시/);
+  const id = D.createRepair(db, { ...base, result: '걸린 카드 제거', doneAt: '2026-02-02 10:05' }, 1);
+  const r = D.listRepairs(db)[0];
+  assert.deepEqual([r.status, r.from_name, r.result, r.seal_no, r.done_at], ['완료', 'BJ-01', '걸린 카드 제거', 'S-1', '2026-02-02 10:05']);
+  assert.equal(where(a), 'BJ-01/사용중'); assert.equal(D.listMoves(db).length, 1);
+  D.cancelRepair(db, id, '중복 등록', 1);
+  assert.equal(where(a), 'BJ-01/사용중'); assert.equal(D.listRepairs(db).length, 0);
 });
 
 test('봉인을 해제한 뒤에는 이동을 취소해 테이블로 되돌릴 수 없다', () => {
@@ -201,10 +224,10 @@ test('v1.1 데이터를 변환하고 원본을 남긴다', () => {
   D.cancelRepair(db, 1, '착오', 1);
   assert.equal(D.getEquipment(db, 1).location_name, 'BJ-01');
   db.close();
-  const kept = fs.readdirSync(dir).filter((f) => f.startsWith('old.db.before-v1.2'));
+  const kept = fs.readdirSync(dir).filter((f) => f.startsWith('old.db.before-v1.3'));
   assert.equal(kept.length, 1);
   D.open(file).close();
-  assert.equal(fs.readdirSync(dir).filter((f) => f.startsWith('old.db.before-v1.2')).length, 1);
+  assert.equal(fs.readdirSync(dir).filter((f) => f.startsWith('old.db.before-v1.3')).length, 1);
 });
 
 test('백업 파일이 아니면 거른다', () => {

@@ -134,6 +134,7 @@ select.input, .filter { min-height: 42px; border: 1px solid var(--field); border
 .floor.editing .spot { cursor: grab; }
 .spot b { font-size: 13px; }
 .spot .eq { font-size: 13px; font-weight: 700; color: #fff; padding: 3px 10px; border-radius: 6px; }
+.spot .eq.two { font-size: 12px; line-height: 1.25; padding: 1px 8px; margin-top: -2px; }
 .legend { display: inline-flex; align-items: center; gap: 8px; }
 .legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
 .zone-label { position: absolute; font-size: 13px; font-weight: 600; color: var(--muted); pointer-events: none; }

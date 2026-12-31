@@ -112,7 +112,8 @@ CREATE INDEX IF NOT EXISTS ix_seal_equip ON seal_events(equip_id);
 
 // ---------- 스키마 버전 ----------
 // 0: v1.0, v1.1 / 1: v1.2 (기록 당시 값 보존, 취소, 변경 기록)
-const SCHEMA_VERSION = 1;
+// 2: v1.3 (현장 조치)
+const SCHEMA_VERSION = 2;
 const schemaVersion = (db) => db.pragma('user_version', { simple: true });
 
 const TO_V1 = `
@@ -169,16 +170,18 @@ UPDATE seal_events SET
   user_name=(SELECT name FROM users u WHERE u.id=user_id);
 `;
 
+const STEPS = [TO_V1, 'ALTER TABLE repairs ADD COLUMN on_site INTEGER NOT NULL DEFAULT 0;'];
+
 function migrate(db, file) {
   const v = schemaVersion(db);
   if (v > SCHEMA_VERSION) fail('이 데이터는 더 최신 버전의 프로그램에서 만들어졌습니다. 최신 버전으로 실행하세요.');
   if (v === SCHEMA_VERSION) return;
   // 쓰던 데이터가 있으면 변환하기 전 상태를 그대로 남겨 둔다
   if (db.prepare('SELECT COUNT(*) c FROM users').get().c > 0) {
-    const copy = `${file}.before-v1.2-${now().replace(/[-: ]/g, '')}-${Date.now() % 100000}`;
+    const copy = `${file}.before-v1.3-${now().replace(/[-: ]/g, '')}-${Date.now() % 100000}`;
     db.prepare('VACUUM INTO ?').run(copy);
   }
-  db.transaction(() => { db.exec(TO_V1); db.pragma(`user_version = ${SCHEMA_VERSION}`); })();
+  db.transaction(() => { STEPS.slice(v).forEach((sql) => db.exec(sql)); db.pragma(`user_version = ${SCHEMA_VERSION}`); })();
 }
 
 // 복원할 파일이 이 프로그램의 데이터인지 확인한다 (사본에 대해서만 부른다)
@@ -526,7 +529,8 @@ function disposeEquipment(db, id, reason, userId) {
 }
 
 // ---------- 이동 ----------
-function doMove(db, { equipId, toLoc, movedAt, reason, note, bumpExisting }, userId) {
+// bumpIds: 도착 테이블에서 창고로 함께 회수할 장비. 나머지는 그 테이블에 그대로 둔다
+function doMove(db, { equipId, toLoc, movedAt, reason, note, bumpIds = [] }, userId) {
   const e = getEquipment(db, equipId);
   if (!e) fail('장비를 찾을 수 없습니다.');
   if (e.status === STATUS.DISPOSED) fail('폐기한 장비는 이동할 수 없습니다.');
@@ -542,9 +546,9 @@ function doMove(db, { equipId, toLoc, movedAt, reason, note, bumpExisting }, use
   if (to.kind === 'table' && e.seal_date && at.slice(0, 10) < e.seal_date) fail(`${e.asset_no}의 봉인일자(${e.seal_date})보다 먼저 테이블에 배치할 수 없습니다.`);
   const tx = db.transaction(() => {
     let group = null;
-    if (to.kind === 'table' && bumpExisting) {
+    if (to.kind === 'table' && bumpIds.length) {
       const store = locOf(db, 'store');
-      const others = db.prepare('SELECT * FROM equipment WHERE location_id=? AND id<>?').all(to.id, e.id);
+      const others = db.prepare('SELECT * FROM equipment WHERE location_id=? AND id<>?').all(to.id, e.id).filter((o) => bumpIds.includes(o.id));
       if (others.length) group = Date.now();
       for (const o of others) {
         checkOrder(db, o, at);
@@ -626,12 +630,22 @@ function createRepair(db, r, userId) {
   const at = checkAt(r.occurredAt || now());
   const room = locOf(db, 'repair');
   const last = lastMoveAt(db, e.id);
+  // 현장 조치: 장비를 옮기지 않고 그 자리에서 해결한 장애. 이동 기록 없이 완료로 남긴다
+  const onSite = r.onSite ? 1 : 0;
+  const result = String(r.result || '').trim();
+  let doneAt = null;
+  if (onSite) {
+    if (!result) fail('조치 결과를 입력하세요.');
+    doneAt = checkAt(r.doneAt || now());
+    if (doneAt < at) fail(`발생일시(${at})보다 빠른 완료 일시는 입력할 수 없습니다.`);
+  }
   const tx = db.transaction(() => {
     const from = locationAt(db, e, at);
     const who = assignee(db, r.assigneeId);
-    const id = db.prepare(`INSERT INTO repairs (equip_id,occurred_at,fault,vendor,status,seal_no,from_loc,assignee_id,created_by,asset_no,model,type_name,from_name,assignee_name,assignee_dept)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(e.id, at, r.fault.trim(), r.vendor || '', '접수', e.seal_no || null, from, who.id, userId, e.asset_no, e.model, e.type_name,
-      from ? db.prepare('SELECT name FROM locations WHERE id=?').get(from)?.name : null, who.name, who.dept).lastInsertRowid;
+    const id = db.prepare(`INSERT INTO repairs (equip_id,occurred_at,fault,vendor,status,seal_no,from_loc,assignee_id,created_by,asset_no,model,type_name,from_name,assignee_name,assignee_dept,on_site,result,cost,done_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(e.id, at, r.fault.trim(), r.vendor || '', onSite ? '완료' : '접수', e.seal_no || null, from, who.id, userId, e.asset_no, e.model, e.type_name,
+      from ? db.prepare('SELECT name FROM locations WHERE id=?').get(from)?.name : null, who.name, who.dept, onSite, onSite ? result : '', onSite ? Number(r.cost) || 0 : 0, doneAt).lastInsertRowid;
+    if (onSite) return id;
     // 발생 뒤에 이미 옮긴 장비면 정비실 입고는 그 이동 다음으로 기록한다
     if (room && e.location_id !== room.id) insertMove(db, e.id, e.location_id, room.id, at < last ? last : at, '수리 입고', '', userId, { repair: id });
     db.prepare('UPDATE equipment SET status=?, location_id=? WHERE id=?').run(STATUS.REPAIR, room?.id || e.location_id, e.id);
@@ -678,11 +692,11 @@ function completeRepair(db, r, userId) {
 function cancelRepair(db, id, reason, userId) {
   const why = needReason(reason);
   const cur = findOpenRepair(db, id);
-  if (cur.status === '완료') fail('완료된 수리는 취소할 수 없습니다. 내용이 틀렸으면 정정하세요.');
+  if (cur.status === '완료' && !cur.on_site) fail('완료된 수리는 취소할 수 없습니다. 내용이 틀렸으면 정정하세요.');
   db.transaction(() => {
     db.prepare('UPDATE repairs SET canceled_at=?, cancel_reason=? WHERE id=?').run(now(), why, id);
     const m = db.prepare('SELECT * FROM moves WHERE repair_id=? AND canceled_at IS NULL').get(id);
-    if (m && lastMove(db, cur.equip_id)?.id === m.id) revertMove(db, m, why);
+    if (cur.on_site) { /* 장비를 옮기지 않았으므로 되돌릴 것이 없다 */ } else if (m && lastMove(db, cur.equip_id)?.id === m.id) revertMove(db, m, why);
     else {
       const e = getEquipment(db, cur.equip_id);
       db.prepare('UPDATE equipment SET status=? WHERE id=?').run(e.location_kind === 'table' ? STATUS.USE : STATUS.STORE, e.id);

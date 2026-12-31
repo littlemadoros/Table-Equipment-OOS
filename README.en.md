@@ -5,7 +5,7 @@
 A single-PC desktop program that records registration, seals, moves, repairs and placement of casino table equipment (card shoes and shufflers).
 Built with Electron + React (Vite) + SQLite (better-sqlite3).
 
-- **Download**: get the portable executable (`TableEquip-1.2.0-portable.exe`) from [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases) and run it. No installation or internet connection is needed.
+- **Download**: get the portable executable (`TableEquip-1.3.0-portable.exe`) from [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases) and run it. No installation or internet connection is needed.
 - **User manual**: [한국어](docs/사용설명서.md) | [English](docs/user-manual.en.md)
 - **Language**: Korean and English. Switch at the top right of the login screen or in Settings › Language.
 
@@ -42,10 +42,12 @@ The first login is **admin / admin**. You must set a new password right after lo
 
 - **Tables are not managed.** They are only places (locations) where equipment is installed.
 - **Unsealed equipment cannot be placed on a table.** A table cannot be chosen as the destination on the move form.
-- **A seal release is recorded only after ticking the casino-regulator approval box.** Equipment on a table cannot have its seal released.
+- **Only administrators can record a seal release, and only after ticking the casino-regulator approval box.** Equipment on a table cannot have its seal released.
 - A new seal on equipment whose seal was released is recorded as a **reissued seal**. The first seal is recorded as a **first seal**.
 - Seal numbers cannot be changed on the equipment form, only on the Seals tab, so every change stays in the history.
 - **Repairs do not affect seals.** Receiving a repair moves the equipment to the repair room as In repair; completing it returns it to the warehouse as Stored. Move records are created automatically.
+- **Faults fixed at the table are registered as on-site fixes.** The equipment does not move, and the fix goes into the fault log only.
+- A shoe and a shuffler can share a table. When moving equipment to an occupied table, only units of the same type are ticked for replacement.
 - Asset IDs are filled in automatically with the next number for the type code (SU, SH). Subtypes use the parent's code.
 - Accounts lock after 5 wrong passwords in a row. Administrators can unlock them or reset the password (to the user ID).
 - Equipment types, locations, users, backups and disposal are administrator-only.
@@ -66,7 +68,7 @@ When the language is Korean, reports print with their Korean titles and column n
 - Database: `%APPDATA%\테이블 장비 관리\table-equipment.db`
 - Every time the program closes, it backs up to the backup folder (default `Documents\TableEquip\backup`) and keeps the latest 30.
 - Restoring backs up the current data once more before replacing it.
-- Data from v1.1 or earlier is converted automatically the first time v1.2 runs. The original is kept in the same folder as `table-equipment.db.before-v1.2-…`.
+- Data from earlier versions is converted automatically the first time the new version runs. The original is kept in the same folder as `table-equipment.db.before-v1.3-…`.
 
 ## Folder structure
 

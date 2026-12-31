@@ -3,7 +3,7 @@
 [한국어](사용설명서.md) | **English**
 
 A program for recording the registration, seals, moves, repairs and placement of casino table equipment (card shoes and shufflers) on a single PC.
-This manual covers v1.2.0.
+This manual covers v1.3.0.
 
 ## Contents
 
@@ -25,7 +25,7 @@ This manual covers v1.2.0.
 
 ### Portable executable
 
-1. Download `TableEquip-1.2.0-portable.exe` from the [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases) page.
+1. Download `TableEquip-1.3.0-portable.exe` from the [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases) page.
 2. Put it in any folder and double-click it. There is no installation step.
 3. It needs no internet connection, so it works on closed-network PCs as is.
 
@@ -38,15 +38,15 @@ This manual covers v1.2.0.
 
 Data is stored at the paths above, not next to the executable. Copying only the executable to another PC does not move the data; use [Backup & restore](#backup--restore) for that.
 
-### Upgrading from v1.1
+### Upgrading from an earlier version
 
 1. Close the old program. It makes an automatic backup as it closes.
 2. Run the new executable. Your data is converted automatically and you can carry on.
-3. The original is kept next to the database as `table-equipment.db.before-v1.2-…`.
+3. The original is kept next to the database as `table-equipment.db.before-v1.3-…`.
 
-> Do not open the data with v1.1 again after upgrading. The old version cannot tell which records were canceled.
+> Do not open the data with an earlier version after upgrading.
 >
-> Names and departments changed before the upgrade cannot be recovered. Old records take the values at the time of conversion and no longer change after that.
+> Names and departments changed in v1.1 or earlier cannot be recovered. Old records take the values at the time of conversion and no longer change after that.
 
 ---
 
@@ -63,8 +63,8 @@ Data is stored at the paths above, not next to the executable. Copying only the 
 
 | Role | What they can do |
 |---|---|
-| Administrator | Everything: equipment types, locations, users, backup and restore, disposing of equipment, editing the floor plan layout, canceling and correcting records, viewing the change log |
-| Staff | Register and edit equipment, register seals, moves and repairs, print reports |
+| Administrator | Everything: equipment types, locations, users, backup and restore, disposing of equipment, editing the floor plan layout, registering seal releases, canceling and correcting records, viewing the change log |
+| Staff | Register and edit equipment, register seals (not releases), moves and repairs, print reports |
 
 ---
 
@@ -133,7 +133,7 @@ Seals are **issued and attached by the casino regulator**. The program records t
 3. Enter the **New seal No.** and **Attached on** date, then click **Register seal**.
 4. A unit's first seal is recorded as "First seal"; a seal attached after a release is recorded as "Reissued seal".
 
-**Register release**
+**Register release** (administrators)
 
 1. Get the regulator's approval for the release first.
 2. Choose the unit and enter the approval date, release date and reason.
@@ -170,10 +170,12 @@ Records of shoes and shufflers moved between tables, the warehouse and the repai
 - **Unsealed equipment** cannot have a table as its destination. Tables are marked "(not allowed)".
 - **Equipment in repair** cannot be moved to a table either. Complete the repair first.
 
-**Replacement**
+**Moving to an occupied table**
 
-- When the destination table already has equipment, "Also move the equipment already on that table to the warehouse" appears.
-- Leave it ticked to record both moves at once: the old unit to the warehouse and the new unit to the table.
+The equipment already on that table is listed. Ticked units go to the warehouse; unticked units stay on the table.
+
+- Units of the **same type** (shoe and shoe, shuffler and shuffler) are treated as replacements and ticked in advance. An Angel Shoe and a B Shoe both count as shoes.
+- Units of a **different type** (shoe and shuffler) are not ticked, so they share the table. Tick them yourself if needed.
 
 **Move time**
 
@@ -196,11 +198,21 @@ Moves into and back from repair cannot be canceled here. Cancel the repair in Re
 
 Repairs **do not affect seals**. The board has three columns: Received → In progress → Done.
 
-**Receive a repair**
+**Repairs in the repair room**
 
-1. Click **Receive repair**. You can also click **Receive repair** on the Floor Plan when viewing a unit.
+1. Click **Receive repair** and choose **Take to repair room**. You can also click **Receive repair** on the Floor Plan when viewing a unit.
 2. Enter the equipment, time it occurred, assignee, fault and repair vendor.
 3. The unit is **moved to the repair room automatically** and its status becomes **In repair**. Taking it off the table is recorded in the movement history.
+
+**On-site fixes**
+
+Use this for faults fixed at the table. They appear in the fault log like any other repair.
+
+1. Click **Receive repair** and choose **On-site fix**.
+2. Enter the equipment, time it occurred, assignee, fault, action taken and completion time, then click **Register on-site fix**.
+3. It is recorded as completed right away. The equipment's location and status do not change, and no move is recorded.
+
+If the fault could not be fixed on site, use **Take to repair room** instead.
 
 **Progress and completion**
 
@@ -213,7 +225,8 @@ Repairs **do not affect seals**. The board has three columns: Received → In pr
 **Cancel or correct a repair** (administrators)
 
 - If a repair was registered by mistake, open the card, click **Cancel repair** and enter a reason. The unit returns to where it was and the repair is left out of the fault log.
-- A completed repair cannot be canceled. Click **Correct details** to fix the fault, action taken, assignee, vendor or cost.
+- If an on-site fix was registered by mistake, open the card and click **Cancel on-site fix**. The equipment location does not change.
+- A repair completed in the repair room cannot be canceled. Click **Correct details** to fix the fault, action taken, assignee, vendor or cost.
 
 Changing the month at the top shows that month's received count, completed count and total repair cost. The Received and In progress columns always show every open repair regardless of the month.
 
@@ -309,7 +322,7 @@ Choose a report on the left and set the conditions to see a preview. Use the but
 |---|---|
 | Tables are not managed | Tables are only locations; equipment details and history are kept for shoes and shufflers |
 | Unsealed equipment must not be placed on the gaming floor | A table cannot be chosen on the move form |
-| Seals cannot be released without regulator approval | A release is registered only after ticking the approval box |
+| Seals cannot be released without regulator approval | Only administrators can register a release, after ticking the approval box |
 | A reissue must be registered after a release | Placement stays blocked until a new seal is registered |
 | Repairs are unrelated to seals | Receiving or completing a repair does not change the seal |
 | Equipment in repair is not placed | The repair must be completed before moving it to a table |
@@ -323,7 +336,8 @@ Equipment status changes like this.
 | Newly registered | Warehouse | Stored |
 | Moved to a table | Table | In use |
 | Moved to the warehouse | Warehouse | Stored |
-| Repair received | Repair Room | In repair |
+| Repair received (taken to repair room) | Repair Room | In repair |
+| On-site fix | Unchanged | Unchanged |
 | Repair completed | Warehouse | Stored |
 | Disposed | Unchanged | Disposed |
 

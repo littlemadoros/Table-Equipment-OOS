@@ -17,7 +17,7 @@ export default function Moves({ user, params, refreshNav }) {
   const [locs] = useLoad('locations');
   const [types] = useLoad('types');
   const tree = useMemo(() => typeTree(types || []), [types]);
-  const [m, setM] = useState({ equipId: '', toLoc: '', movedAt: nowLocal(), reason: '', note: '', bumpExisting: true });
+  const [m, setM] = useState({ equipId: '', toLoc: '', movedAt: nowLocal(), reason: '', note: '', bump: {} });
   const [run, busy] = useAction();
 
   useEffect(() => {
@@ -28,12 +28,15 @@ export default function Moves({ user, params, refreshNav }) {
   const e = (equip || []).find((x) => x.id === Number(m.equipId));
   const to = (locs || []).find((l) => l.id === Number(m.toLoc));
   const occupants = to?.kind === 'table' ? (equip || []).filter((x) => x.location_id === to.id && x.id !== e?.id) : [];
+  // 같은 최상위 종류(슈는 슈, 셔플러는 셔플러)면 교체로 보고, 다른 종류면 함께 두는 것으로 본다
+  const root = (x) => { const t = (types || []).find((y) => y.id === x?.type_id); return t?.parent_id || t?.id; };
+  const bumped = (o) => m.bump[o.id] ?? (!!e && root(o) === root(e));
   const blockTable = e && (!e.seal_no || e.status === '수리중');
 
   const submit = async (ev) => {
     ev.preventDefault();
-    const ok = await run(() => call('move', { ...m, equipId: Number(m.equipId), toLoc: Number(m.toLoc), movedAt: fromLocal(m.movedAt) }), T('이동을 등록했습니다.'));
-    if (ok) { setM({ ...m, equipId: '', toLoc: '', note: '', movedAt: nowLocal() }); reload(); reloadEquip(); refreshNav(); }
+    const ok = await run(() => call('move', { equipId: Number(m.equipId), toLoc: Number(m.toLoc), movedAt: fromLocal(m.movedAt), reason: m.reason, note: m.note, bumpIds: occupants.filter(bumped).map((o) => o.id) }), T('이동을 등록했습니다.'));
+    if (ok) { setM({ ...m, equipId: '', toLoc: '', note: '', bump: {}, movedAt: nowLocal() }); reload(); reloadEquip(); refreshNav(); }
   };
   const exportCsv = () => run(() => call('saveCsv', T('이동 이력'), [
     ['일시', '관리번호', '종류', '모델명', '출발지', '도착지', '사유', '비고', '담당'].map((h) => T(h)),
@@ -87,7 +90,7 @@ export default function Moves({ user, params, refreshNav }) {
         <form className="card card-pad side" aria-label={T('이동 등록')} onSubmit={submit}>
           <h2 className="title">{T('이동 등록')}</h2>
           <Field label={T('장비')}>
-            <select value={m.equipId} onChange={(x) => setM({ ...m, equipId: x.target.value })} required>
+            <select value={m.equipId} onChange={(x) => setM({ ...m, equipId: x.target.value, bump: {} })} required>
               <option value="">{T('고르세요')}</option>
               {(equip || []).map((x) => <option key={x.id} value={x.id}>{x.asset_no} {T(x.type_name)} {x.model ? `(${x.model})` : ''}</option>)}
             </select>
@@ -96,7 +99,7 @@ export default function Moves({ user, params, refreshNav }) {
             <Field label={T('출발지')} className="grow" ><input readOnly value={e ? T(e.location_name || '-') : ''} /></Field>
             <span style={{ paddingBottom: 12, color: 'var(--muted)' }}><Icon.arrow /></span>
             <Field label={T('도착지')} className="grow">
-              <select value={m.toLoc} onChange={(x) => setM({ ...m, toLoc: x.target.value })} required>
+              <select value={m.toLoc} onChange={(x) => setM({ ...m, toLoc: x.target.value, bump: {} })} required>
                 <option value="">{T('고르세요')}</option>
                 {(locs || []).filter((l) => l.active && l.id !== e?.location_id).map((l) => (
                   <option key={l.id} value={l.id} disabled={l.kind === 'table' && blockTable}>{T(l.name)}{l.kind === 'table' && blockTable ? T(' (배치 불가)') : ''}</option>
@@ -118,9 +121,15 @@ export default function Moves({ user, params, refreshNav }) {
             </Field>
           </div>
           <Field label={T('비고')}><textarea rows="3" value={m.note} onChange={(x) => setM({ ...m, note: x.target.value })} placeholder={T('이동 경위나 교체 사유를 적어 두세요')} /></Field>
-          {occupants.length > 0 && (
-            <label className="check"><input type="checkbox" checked={m.bumpExisting} onChange={(x) => setM({ ...m, bumpExisting: x.target.checked })} />
-              {T('도착 테이블의 기존 장비({list})를 창고로 함께 이동', { list: occupants.map((o) => o.asset_no).join(', ') })}</label>
+          {e && occupants.length > 0 && (
+            <fieldset className="card-pad" style={{ border: '1px solid var(--line)', borderRadius: 8, margin: 0, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <legend style={{ fontWeight: 600, fontSize: 13, padding: '0 4px' }}>{T('{loc}에 있는 장비', { loc: T(to.name) })}</legend>
+              {occupants.map((o) => (
+                <label key={o.id} className="check"><input type="checkbox" checked={bumped(o)} onChange={(x) => setM({ ...m, bump: { ...m.bump, [o.id]: x.target.checked } })} />
+                  {T('{no} {type} 창고로 회수', { no: o.asset_no, type: T(o.type_name) })}</label>
+              ))}
+              <p className="hint">{T('같은 종류는 교체로 보고 미리 체크합니다. 체크하지 않은 장비는 테이블에 함께 둡니다.')}</p>
+            </fieldset>
           )}
           <button className="btn primary" style={{ minHeight: 48 }} disabled={busy}>{T('이동 등록')}</button>
         </form>

@@ -118,10 +118,11 @@ export default function FloorPlan({ user, go, dash }) {
                 return (
                   <button key={t.id} className={`spot ${e ? '' : 'empty'} ${picked === t.id ? 'on' : ''}`}
                     style={{ left: p.x, top: p.y, width: s.w, height: s.h, borderRadius: s.r, touchAction: 'none' }}
-                    aria-pressed={picked === t.id} aria-label={e ? T('{name} 테이블, {type} {no} 설치', { name: t.name, type: T(e.type_name), no: e.asset_no }) : T('{name} 테이블, 장비 없음', { name: t.name })}
+                    aria-pressed={picked === t.id} aria-label={e ? T('{name} 테이블, {list} 설치', { name: t.name, list: list.map((x) => `${T(x.type_name)} ${x.asset_no}`).join(', ') }) : T('{name} 테이블, 장비 없음', { name: t.name })}
                     onPointerDown={(ev) => onDown(ev, t)} onClick={() => !drag.current && setPicked(t.id)}>
                     <b>{t.name}</b>
-                    {e ? <span className="eq" style={{ background: kindColor(types, e.type_id) }}>{e.asset_no}{list.length > 1 ? T(' 외 {n}', { n: list.length - 1 }) : ''}</span>
+                    {/* 슈와 셔플러를 함께 두는 테이블은 둘 다 보여 준다 */}
+                    {e ? list.slice(0, 2).map((x, i) => <span key={x.id} className={`eq ${list.length > 1 ? 'two' : ''}`} style={{ background: kindColor(types, x.type_id) }}>{x.asset_no}{i === 1 && list.length > 2 ? T(' 외 {n}', { n: list.length - 2 }) : ''}</span>)
                       : <span style={{ fontSize: 12 }} className="muted">{T('장비 없음')}</span>}
                   </button>
                 );

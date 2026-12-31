@@ -318,10 +318,10 @@ function SealTab({ user, refreshNav }) {
         </section>
 
         <aside className="card card-pad side" aria-label={T('봉인 등록')}>
-          <div className="seg" role="tablist" aria-label={T('등록 종류')}>
+          {admin ? <div className="seg" role="tablist" aria-label={T('등록 종류')}>
             <button role="tab" aria-selected={mode === 'release'} onClick={() => setMode('release')}>{T('해제 승인 등록')}</button>
             <button role="tab" aria-selected={mode === 'attach'} onClick={() => setMode('attach')}>{T('부착, 재발급 등록')}</button>
-          </div>
+          </div> : <><h2 className="title">{T('부착, 재발급 등록')}</h2><p className="hint">{T('봉인 해제는 관리자만 등록할 수 있습니다.')}</p></>}
           {mode === 'attach' ? (
             <form onSubmit={attach} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <Field label={T('장비 (봉인 없는 장비만)')}>

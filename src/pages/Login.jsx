@@ -71,7 +71,7 @@ export default function Login({ onLogin, lang, onLang }) {
           <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{t('아이디 기억하기')}</label>
           <button className="btn primary" style={{ minHeight: 50, fontSize: 16 }} disabled={busy || !username || !password}>{t('로그인')}</button>
           <p className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>{t('비밀번호를 잊었다면 관리자에게 초기화를 요청하세요.')}</p>
-          <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>v1.2.0<br />{t('제작: TheFineSoft · 기획: Littlemadoros · 문의: littlemadoros@makerjeju.com')}</p>
+          <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>v1.3.0<br />{t('제작: TheFineSoft · 기획: Littlemadoros · 문의: littlemadoros@makerjeju.com')}</p>
         </form>
       </main>
     </div>
