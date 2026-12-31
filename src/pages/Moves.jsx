@@ -3,13 +3,15 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { call, fromLocal, monthStart, nowLocal, today, typeTree } from '../api.js';
-import { Field, Icon, locChip, useAction, useLoad } from '../ui.jsx';
+import { Field, Icon, ReasonModal, locChip, useAction, useLoad } from '../ui.jsx';
 import { t as T } from '../i18n.js';
 
 export const REASONS = ['설치', '교체', '수리 입고', '수리 복귀', '보관', '기타'];
 
-export default function Moves({ params, refreshNav }) {
-  const [f, setF] = useState({ from: monthStart(), to: today(), reason: '', typeId: '' });
+export default function Moves({ user, params, refreshNav }) {
+  const [f, setF] = useState({ from: monthStart(), to: today(), reason: '', typeId: '', includeCanceled: false });
+  const [cancel, setCancel] = useState(null);
+  const admin = user.role === '관리자';
   const [list, reload] = useLoad('moves', [f]);
   const [equip, reloadEquip] = useLoad('equipment', [{}]);
   const [locs] = useLoad('locations');
@@ -35,7 +37,7 @@ export default function Moves({ params, refreshNav }) {
   };
   const exportCsv = () => run(() => call('saveCsv', T('이동 이력'), [
     ['일시', '관리번호', '종류', '모델명', '출발지', '도착지', '사유', '비고', '담당'].map((h) => T(h)),
-    ...(list || []).map((x) => [x.moved_at, x.asset_no, T(x.type_name), x.model, T(x.from_name), T(x.to_name), T(x.reason), x.note, x.user_name])
+    ...(list || []).map((x) => [x.moved_at, x.asset_no, T(x.type_name), x.model, T(x.from_name), T(x.to_name), T(x.reason), x.canceled_at ? `[${T('취소|기록')}: ${x.cancel_reason}] ${x.note}` : x.note, x.user_name])
   ]));
 
   return (
@@ -60,15 +62,21 @@ export default function Moves({ params, refreshNav }) {
             <select className="filter" aria-label={T('이동 사유')} value={f.reason} onChange={(x) => setF({ ...f, reason: x.target.value })}>
               <option value="">{T('사유 전체')}</option>{REASONS.map((r) => <option key={r} value={r}>{T(r)}</option>)}
             </select>
+            <label className="check"><input type="checkbox" checked={f.includeCanceled} onChange={(x) => setF({ ...f, includeCanceled: x.target.checked })} />{T('취소한 기록도 보기')}</label>
           </div>
           <div className="scroll-x">
             <table className="grid" style={{ minWidth: 780 }}>
-              <thead><tr><th>{T('일시')}</th><th>{T('관리번호')}</th><th>{T('종류')}</th><th>{T('출발지에서 도착지로')}</th><th>{T('사유')}</th><th>{T('비고')}</th><th>{T('담당')}</th></tr></thead>
+              <thead><tr><th>{T('일시')}</th><th>{T('관리번호')}</th><th>{T('종류')}</th><th>{T('출발지에서 도착지로')}</th><th>{T('사유')}</th><th>{T('비고')}</th><th>{T('담당')}</th>{admin && <th><span className="sr">{T('작업')}</span></th>}</tr></thead>
               <tbody>{(list || []).map((x) => (
-                <tr key={x.id}>
+                <tr key={x.id} style={x.canceled_at ? { opacity: 0.6 } : undefined}>
                   <td className="nowrap muted">{x.moved_at}</td><td className="num">{x.asset_no}</td><td className="nowrap">{T(x.type_name)}</td>
-                  <td><span className="row"><span className="chip">{T(x.from_name || '신규')}</span><Icon.arrow /><span className={`chip ${locChip(x.to_kind)}`}>{T(x.to_name)}</span></span></td>
-                  <td>{T(x.reason)}</td><td className="ellipsis muted" title={x.note}>{x.note}</td><td>{x.user_name}</td>
+                  <td><span className="row" style={{ flexWrap: 'nowrap', whiteSpace: 'nowrap' }}><span className="chip">{T(x.from_name || '신규')}</span><Icon.arrow /><span className={`chip ${locChip(x.to_kind)}`}>{T(x.to_name)}</span></span></td>
+                  <td className="nowrap">{T(x.reason)}</td>
+                  {x.canceled_at
+                    ? <td title={x.cancel_reason}><span className="pill 취소">{T('취소|기록')}</span> <span className="muted">{x.cancel_reason}</span></td>
+                    : <td className="ellipsis muted" title={x.note}>{x.note}</td>}
+                  <td className="nowrap">{x.user_name}</td>
+                  {admin && <td style={{ textAlign: 'right' }}>{x.cancelable ? <button className="btn sm" onClick={() => setCancel(x)}>{T('취소')}</button> : null}</td>}
                 </tr>
               ))}</tbody>
             </table>
@@ -117,6 +125,12 @@ export default function Moves({ params, refreshNav }) {
           <button className="btn primary" style={{ minHeight: 48 }} disabled={busy}>{T('이동 등록')}</button>
         </form>
       </div>
+      {cancel && (
+        <ReasonModal title={T('{no} 이동 취소', { no: cancel.asset_no })} action={T('이동 취소')} danger
+          desc={`${cancel.moved_at} ${T(cancel.from_name || '신규')} → ${T(cancel.to_name)}. ${T('장비가 이전 장소로 돌아갑니다. 교체로 함께 옮긴 장비도 같이 되돌립니다. 이 기록은 리포트에서 빠지고 취소 표시로 남습니다.')}`}
+          onSubmit={(reason) => call('cancelMove', cancel.id, reason)}
+          onClose={(ok) => { setCancel(null); if (ok) { reload(); reloadEquip(); refreshNav(); } }} />
+      )}
     </>
   );
 }

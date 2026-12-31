@@ -5,7 +5,7 @@
 A single-PC desktop program that records registration, seals, moves, repairs and placement of casino table equipment (card shoes and shufflers).
 Built with Electron + React (Vite) + SQLite (better-sqlite3).
 
-- **Download**: get the portable executable (`TableEquip-1.1.0-portable.exe`) from [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases) and run it. No installation or internet connection is needed.
+- **Download**: get the portable executable (`TableEquip-1.2.0-portable.exe`) from [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases) and run it. No installation or internet connection is needed.
 - **User manual**: [한국어](docs/사용설명서.md) | [English](docs/user-manual.en.md)
 - **Language**: Korean and English. Switch at the top right of the login screen or in Settings › Language.
 
@@ -18,6 +18,7 @@ npm install          # install dependencies (rebuilds better-sqlite3 for Electro
 npm run dev          # development mode (Vite + Electron)
 npm run dist         # Windows installer and portable exe → release/
 npx electron-builder --win portable --x64   # portable exe only
+npm test             # tests for business rules and data conversion
 ```
 
 - Requires Node.js 20 or later.
@@ -35,7 +36,7 @@ The first login is **admin / admin**. You must set a new password right after lo
 | Repairs | Received → In progress → Done board, with assignee, vendor and cost |
 | Floor Plan | Table positions per floor and the equipment installed on each; administrators drag tables to edit the layout |
 | Reports | Equipment status, Seal status, Gaming Equipment Movement Log, Card Shuffler & Electronic Shoe Fault Log, Equipment history card, Disposed equipment. Print, PDF, Excel (CSV) |
-| Settings | Users (ID, name, department, role), locations (tables, warehouse, repair room), backup & restore, language (한국어, English) |
+| Settings | Users (ID, name, department, role), locations (tables, warehouse, repair room), backup & restore, change log, language (한국어, English) |
 
 ## Business rules
 
@@ -48,6 +49,10 @@ The first login is **admin / admin**. You must set a new password right after lo
 - Asset IDs are filled in automatically with the next number for the type code (SU, SH). Subtypes use the parent's code.
 - Accounts lock after 5 wrong passwords in a row. Administrators can unlock them or reset the password (to the user ID).
 - Equipment types, locations, users, backups and disposal are administrator-only.
+- **A seal number can be used only once.** It cannot be registered again on another unit, or on the same unit after a release. Serial numbers cannot repeat within one manufacturer.
+- Times in the future, times before the unit's last move, and completion times before the fault are rejected.
+- **Past records keep the values they were recorded with.** Changing an asset ID, location name or a user's department later does not alter earlier reports.
+- Administrators can cancel a mistaken move or repair, and correct a completed repair or a mistyped seal number, by giving a reason. The original values stay in the change log, which cannot be deleted in the program.
 
 ## Report forms
 
@@ -61,6 +66,7 @@ When the language is Korean, reports print with their Korean titles and column n
 - Database: `%APPDATA%\테이블 장비 관리\table-equipment.db`
 - Every time the program closes, it backs up to the backup folder (default `Documents\TableEquip\backup`) and keeps the latest 30.
 - Restoring backs up the current data once more before replacing it.
+- Data from v1.1 or earlier is converted automatically the first time v1.2 runs. The original is kept in the same folder as `table-equipment.db.before-v1.2-…`.
 
 ## Folder structure
 
@@ -76,6 +82,8 @@ src/
   i18n.js       UI language (Korean text is the key; English comes from i18n.en.js)
   styles.css    design tokens, screen and print styles
   pages/        Login, FloorPlan, Register, Moves, Repairs, Reports, Settings
+test/
+  rules.test.cjs  tests for business rules, cancel/correct and data conversion
 ```
 
 ## License

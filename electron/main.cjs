@@ -19,17 +19,18 @@ const settingsPath = () => path.join(dataDir(), 'settings.json');
 const readSettings = () => { try { return JSON.parse(fs.readFileSync(settingsPath(), 'utf8')); } catch { return {}; } };
 const writeSettings = (s) => fs.writeFileSync(settingsPath(), JSON.stringify(s, null, 2));
 const defaultBackupDir = () => path.join(app.getPath('documents'), 'TableEquip', 'backup');
-const stamp = () => D.now().replace(/[-: ]/g, '').slice(0, 12);
+const stamp = () => D.now().replace(/[-: ]/g, '') + String(new Date().getSeconds()).padStart(2, '0');
 
 function openDb() { db = D.open(dbPath()); }
 
-async function backupTo(dir) {
+async function backupTo(dir, { prune = true } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `table-equipment-${stamp()}.db`);
   await db.backup(file);
   const s = readSettings();
   s.lastBackup = D.now();
   writeSettings(s);
+  if (!prune) return file;
   // 최근 30개만 남긴다
   const olds = fs.readdirSync(dir).filter((f) => /^table-equipment-\d+\.db$/.test(f)).sort().reverse().slice(30);
   olds.forEach((f) => { try { fs.unlinkSync(path.join(dir, f)); } catch { /* 무시 */ } });
@@ -40,7 +41,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1024, minHeight: 680,
     title: tr(lang, '테이블 장비 관리'),
-    backgroundColor: '#EEF1EC',
+    backgroundColor: '#ffffff',
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win.removeMenu();
@@ -65,13 +66,13 @@ const api = {
   // 공통
   dashboard: () => (needLogin(), D.dashboard(db)),
   types: () => (needLogin(), D.listTypes(db)),
-  saveType: (t) => (needAdmin(), D.saveType(db, t)),
-  deleteType: (id) => (needAdmin(), D.deleteType(db, id)),
+  saveType: (t) => (needAdmin(), D.saveType(db, t, session.id)),
+  deleteType: (id) => (needAdmin(), D.deleteType(db, id, session.id)),
   nextAssetNo: (typeId) => (needLogin(), D.nextAssetNo(db, typeId)),
   locations: () => (needLogin(), D.listLocations(db)),
-  saveLocation: (l) => (needAdmin(), D.saveLocation(db, l)),
+  saveLocation: (l) => (needAdmin(), D.saveLocation(db, l, session.id)),
   moveLocation: (id, x, y) => (needAdmin(), D.moveLocation(db, id, x, y)),
-  deleteLocation: (id) => (needAdmin(), D.deleteLocation(db, id)),
+  deleteLocation: (id) => (needAdmin(), D.deleteLocation(db, id, session.id)),
 
   // 장비
   equipment: (f) => (needLogin(), D.listEquipment(db, f)),
@@ -82,21 +83,27 @@ const api = {
 
   // 이동, 수리, 봉인
   move: (m) => D.doMove(db, m, needLogin().id),
+  cancelMove: (id, reason) => (needAdmin(), D.cancelMove(db, id, reason, session.id)),
   moves: (f) => (needLogin(), D.listMoves(db, f)),
   createRepair: (r) => D.createRepair(db, r, needLogin().id),
   updateRepair: (r) => (needLogin(), D.updateRepair(db, r)),
   completeRepair: (r) => D.completeRepair(db, r, needLogin().id),
+  cancelRepair: (id, reason) => (needAdmin(), D.cancelRepair(db, id, reason, session.id)),
+  correctRepair: (r, reason) => (needAdmin(), D.correctRepair(db, r, reason, session.id)),
   repairs: (f) => (needLogin(), D.listRepairs(db, f)),
   releaseSeal: (s) => D.releaseSeal(db, s, needLogin().id),
   attachSeal: (s) => D.attachSeal(db, s, needLogin().id),
+  correctSeal: (s, reason) => (needAdmin(), D.correctSeal(db, s, reason, session.id)),
+  sealDuplicates: () => (needLogin(), D.sealDuplicates(db)),
   sealEvents: (f) => (needLogin(), D.listSealEvents(db, f)),
-  statusReport: () => (needLogin(), D.statusReport(db)),
+  statusReport: (f) => (needLogin(), D.statusReport(db, f)),
+  audits: (f) => (needAdmin(), D.listAudits(db, f)),
 
   // 사용자
   users: () => (needLogin(), D.listUsers(db)),
-  saveUser: (u) => (needAdmin(), D.saveUser(db, u)),
-  unlockUser: (id) => (needAdmin(), D.unlockUser(db, id)),
-  resetPassword: (id) => (needAdmin(), D.resetPassword(db, id)),
+  saveUser: (u) => (needAdmin(), D.saveUser(db, u, session.id)),
+  unlockUser: (id) => (needAdmin(), D.unlockUser(db, id, session.id)),
+  resetPassword: (id) => (needAdmin(), D.resetPassword(db, id, session.id)),
 
   // 백업
   backupInfo: () => {
@@ -118,13 +125,24 @@ const api = {
     const r = await dialog.showOpenDialog(win, { filters: [{ name: tr(lang, '백업 파일'), extensions: ['db'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return false;
     const src = r.filePaths[0];
-    // 복원 전에 현재 데이터를 한 번 더 백업한다
-    await backupTo(readSettings().backupDir || defaultBackupDir());
+    // 고른 파일을 먼저 사본으로 확보하고 검사한다. 문제가 있으면 현재 데이터는 그대로 둔다
+    const tmp = path.join(dataDir(), 'restore-candidate.db');
+    const clean = (f) => { for (const ext of ['', '-wal', '-shm']) { try { fs.unlinkSync(f + ext); } catch { /* 없음 */ } } };
+    clean(tmp);
+    fs.copyFileSync(src, tmp);
+    if (!D.checkFile(tmp)) { clean(tmp); throw new D.AppError('이 프로그램의 백업 파일이 아니거나 파일이 손상되었습니다. 현재 데이터는 그대로입니다.'); }
+    // 복원 전에 현재 데이터를 한 번 더 백업한다 (이때는 오래된 백업을 정리하지 않는다)
+    await backupTo(readSettings().backupDir || defaultBackupDir(), { prune: false });
+    const by = session.name;
     db.close();
-    for (const ext of ['-wal', '-shm']) { try { fs.unlinkSync(dbPath() + ext); } catch { /* 없음 */ } }
-    fs.copyFileSync(src, dbPath());
-    openDb();
+    try {
+      for (const ext of ['-wal', '-shm']) { try { fs.unlinkSync(dbPath() + ext); } catch { /* 없음 */ } }
+      fs.renameSync(tmp, dbPath());
+    } finally {
+      openDb();
+    }
     session = null;
+    D.audit(db, null, '백업 복원', path.basename(src), [], '', by);
     return true;
   },
 
@@ -161,8 +179,16 @@ ipcMain.handle('api', async (_e, method, args) => {
   }
 });
 
+// 같은 데이터를 두 창에서 열지 않는다
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+
 app.whenReady().then(() => {
-  openDb();
+  try { openDb(); } catch (err) {
+    dialog.showErrorBox(tr(lang, '테이블 장비 관리'), tr(lang, err.message));
+    app.exit(1);
+    return;
+  }
   createWindow();
 });
 

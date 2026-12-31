@@ -5,7 +5,7 @@
 카지노 테이블 장비(슈, 셔플러)의 등록, 봉인, 이동, 수리, 배치를 기록하는 단일 PC용 데스크톱 프로그램입니다.
 Electron + React(Vite) + SQLite(better-sqlite3)로 만들었습니다.
 
-- **내려받기**: [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases)에서 포터블 실행 파일(`TableEquip-1.1.0-portable.exe`)을 받아 바로 실행하세요. 설치와 인터넷 연결이 필요 없습니다.
+- **내려받기**: [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases)에서 포터블 실행 파일(`TableEquip-1.2.0-portable.exe`)을 받아 바로 실행하세요. 설치와 인터넷 연결이 필요 없습니다.
 - **사용설명서**: [한국어](docs/사용설명서.md) | [English](docs/user-manual.en.md)
 - **화면 언어**: 한국어와 English를 지원합니다. 로그인 화면 오른쪽 위나 환경설정 › 화면 언어에서 바꿉니다.
 
@@ -18,6 +18,7 @@ npm install          # 의존성 설치 (better-sqlite3를 Electron용으로 다
 npm run dev          # 개발 모드 (Vite + Electron)
 npm run dist         # Windows 설치 파일과 포터블 exe 만들기 → release/ 폴더
 npx electron-builder --win portable --x64   # 포터블 exe만 만들기
+npm test             # 업무 규칙과 데이터 변환 테스트
 ```
 
 - Node.js 20 이상이 필요합니다.
@@ -35,7 +36,7 @@ npx electron-builder --win portable --x64   # 포터블 exe만 만들기
 | 수리 관리 | 접수 → 진행 → 완료 보드, 담당자·업체·비용 |
 | 배치도 | 플로어별 테이블 자리와 설치된 장비, 관리자는 위치를 끌어서 편집 |
 | 리포트 | 장비 현황, 봉인 현황, 게임기구 변동 내역, 카드셔플기 및 전자슈 장애일지, 장비 이력 카드, 폐기 장비. 인쇄, PDF, Excel(CSV) 저장 |
-| 환경설정 | 사용자(아이디, 성명, 소속, 권한), 장소(테이블, 창고, 정비실), 백업과 복원, 화면 언어(한국어, English) |
+| 환경설정 | 사용자(아이디, 성명, 소속, 권한), 장소(테이블, 창고, 정비실), 백업과 복원, 변경 기록, 화면 언어(한국어, English) |
 
 ## 업무 규칙
 
@@ -48,6 +49,10 @@ npx electron-builder --win portable --x64   # 포터블 exe만 만들기
 - 관리번호는 장비 종류의 코드(SU, SH)로 시작하는 다음 번호가 자동으로 들어갑니다. 세부 종류는 상위 종류의 코드를 씁니다.
 - 비밀번호를 5회 연속 틀리면 계정이 잠기고, 관리자가 잠금 해제나 비밀번호 초기화(아이디와 같게)를 할 수 있습니다.
 - 장비 종류, 장소, 사용자, 백업, 폐기는 관리자만 할 수 있습니다.
+- **봉인번호는 한 번만 쓸 수 있습니다.** 다른 장비에도, 해제한 뒤 같은 장비에도 다시 등록할 수 없습니다. 같은 제조사의 제조번호도 겹칠 수 없습니다.
+- 미래 일시, 직전 이동보다 빠른 일시, 발생보다 빠른 완료 일시는 등록되지 않습니다.
+- **지난 기록은 기록할 때의 값으로 남습니다.** 관리번호, 장소 이름, 담당자 소속을 나중에 바꿔도 이전 리포트는 바뀌지 않습니다.
+- 잘못 등록한 이동과 수리 접수는 관리자가 사유를 적고 취소합니다. 완료된 수리와 봉인번호 오타는 정정합니다. 원래 내용은 변경 기록에 남고, 변경 기록은 프로그램에서 지울 수 없습니다.
 
 ## 리포트 양식
 
@@ -61,6 +66,7 @@ npx electron-builder --win portable --x64   # 포터블 exe만 만들기
 - DB 파일: `%APPDATA%\테이블 장비 관리\table-equipment.db`
 - 프로그램을 끌 때마다 백업 폴더(기본 `문서\TableEquip\backup`)에 자동 백업하고 최근 30개만 남깁니다.
 - 복원하면 현재 데이터를 먼저 한 번 더 백업한 뒤 바꿉니다.
+- v1.1 이하의 데이터는 v1.2를 처음 실행할 때 자동으로 변환합니다. 변환 전 원본은 같은 폴더에 `table-equipment.db.before-v1.2-…` 파일로 남습니다.
 
 ## 폴더 구조
 
@@ -76,6 +82,8 @@ src/
   i18n.js       화면 언어 (한국어 문구를 키로 쓰고, 영어는 i18n.en.js 사전에서 찾음)
   styles.css    디자인 토큰과 화면 스타일, 인쇄 스타일
   pages/        Login, FloorPlan, Register, Moves, Repairs, Reports, Settings
+test/
+  rules.test.cjs  업무 규칙, 취소·정정, 데이터 변환 테스트
 ```
 
 ## 라이선스

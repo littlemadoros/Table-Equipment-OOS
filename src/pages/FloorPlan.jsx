@@ -31,14 +31,14 @@ export default function FloorPlan({ user, go, dash }) {
   const [editing, setEditing] = useState(false);
   const [pos, setPos] = useState({}); // 편집 중 위치
   const drag = useRef(null);
-  const box = useRef(null);
+  const [box, setBox] = useState(null); // 화면이 준비된 뒤에 생기므로 state로 받는다
   const [scale, setScale] = useState(1);
   useEffect(() => {
-    if (!box.current) return undefined;
+    if (!box) return undefined;
     const ro = new ResizeObserver(([en]) => setScale(Math.min(1, en.contentRect.width / 980)));
-    ro.observe(box.current);
+    ro.observe(box);
     return () => ro.disconnect();
-  }, [locs]);
+  }, [box]);
   const [run] = useAction();
 
   const tables = useMemo(() => (locs || []).filter((l) => l.kind === 'table' && l.active), [locs]);
@@ -106,7 +106,7 @@ export default function FloorPlan({ user, go, dash }) {
             </span>
           </div>
           {editing && <p className="hint">{T('테이블을 끌어서 위치를 옮기세요. 놓는 즉시 저장됩니다. 테이블 추가와 이름 변경은 환경설정의 장소 탭에서 합니다.')}</p>}
-          <div ref={box} style={{ height: 500 * scale }}>
+          <div ref={setBox} style={{ height: 500 * scale }}>
             <div className={`floor ${editing ? 'editing' : ''}`} onPointerMove={onMoveP} onPointerUp={onUp} style={{ transform: `scale(${scale})`, transformOrigin: '0 0' }}>
               {zones.map(([z, p]) => <span key={z} className="zone-label" style={{ left: p.x, top: Math.max(4, p.y - 26) }}>{T(z)}</span>)}
               {shown.length === 0 && <p className="empty">{T('이 플로어에 테이블이 없습니다. 환경설정의 장소 탭에서 테이블을 추가하세요.')}</p>}

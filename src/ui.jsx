@@ -116,3 +116,21 @@ export function LangSwitch({ lang, onChange, dark }) {
     </div>
   );
 }
+
+// 사유를 꼭 받아야 하는 작업 (취소, 정정, 폐기). window.prompt는 Electron에서 동작하지 않는다
+export function ReasonModal({ title, desc, action, danger, onClose, onSubmit, children }) {
+  const [reason, setReason] = useState('');
+  const [run, busy] = useAction();
+  const submit = async (e) => { e.preventDefault(); if (await run(() => onSubmit(reason.trim()), t('처리했습니다.'))) onClose(true); };
+  return (
+    <Modal title={title} onClose={() => onClose(false)}>
+      <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {desc && <p style={{ lineHeight: 1.6 }}>{desc}</p>}
+        {children}
+        <Field label={t('사유')}><textarea rows="2" value={reason} onChange={(e) => setReason(e.target.value)} required autoFocus={!children} /></Field>
+        <p className="hint">{t('사유와 처리한 사람은 변경 기록에 남습니다.')}</p>
+        <button className={`btn ${danger ? 'danger' : 'primary'}`} disabled={busy || !reason.trim()}>{action}</button>
+      </form>
+    </Modal>
+  );
+}

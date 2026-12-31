@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { call, today, typeLabel, typeTree } from '../api.js';
-import { Field, Icon, Modal, Pill, Tabs, useAction, useLoad } from '../ui.jsx';
+import { Field, Icon, Modal, Pill, ReasonModal, Tabs, useAction, useLoad } from '../ui.jsx';
 import { t as T } from '../i18n.js';
 
 export default function Register({ user, refreshNav }) {
@@ -22,7 +22,7 @@ export default function Register({ user, refreshNav }) {
       <Tabs label={T('등록 관리 화면')} value={tab} onChange={setTab} items={[['equip', '장비'], ['types', '장비 종류|tab'], ['seal', '봉인']]} />
       {tab === 'equip' && <EquipmentTab user={user} refreshNav={refreshNav} />}
       {tab === 'types' && <TypesTab user={user} />}
-      {tab === 'seal' && <SealTab refreshNav={refreshNav} />}
+      {tab === 'seal' && <SealTab user={user} refreshNav={refreshNav} />}
     </>
   );
 }
@@ -37,6 +37,7 @@ function EquipmentTab({ user, refreshNav }) {
   const tree = useMemo(() => typeTree(types || []), [types]);
   const [form, setForm] = useState(EMPTY);
   const [hist, setHist] = useState(null);
+  const [disposing, setDisposing] = useState(false);
   const [run, busy] = useAction();
   const makers = useMemo(() => [...new Set((list || []).map((e) => e.maker).filter(Boolean))].sort(), [list]);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -52,11 +53,6 @@ function EquipmentTab({ user, refreshNav }) {
     ev.preventDefault();
     const ok = await run(() => call('saveEquipment', form), form.id ? T('장비 정보를 저장했습니다.') : T('{no}를 등록했습니다.', { no: form.asset_no }));
     if (ok) { setForm(EMPTY); reload(); refreshNav(); }
-  };
-  const dispose = async () => {
-    const reason = window.prompt(T('{no}를 폐기합니다. 폐기 사유를 입력하세요.', { no: form.asset_no }));
-    if (reason == null) return;
-    if (await run(() => call('disposeEquipment', form.id, reason), T('폐기 처리했습니다.'))) { setForm(EMPTY); reload(); refreshNav(); }
   };
   const exportCsv = () => run(() => call('saveCsv', T('장비 목록'), [
     ['관리번호', '종류', '제조사', '모델명', '제조번호', '도입일자', '봉인번호', '봉인일자', '상태', '위치', '메모'].map((h) => T(h)),
@@ -131,9 +127,14 @@ function EquipmentTab({ user, refreshNav }) {
             {form.id && <button type="button" className="btn" onClick={async () => setHist(await call('history', form.id))}>{T('이력 보기')}</button>}
             <button className="btn primary" style={{ flex: 2 }} disabled={busy || form.status === '폐기'}>{T('장비 저장')}</button>
           </div>
-          {form.id && user.role === '관리자' && form.status !== '폐기' && <button type="button" className="btn danger" onClick={dispose}>{T('폐기 처리')}</button>}
+          {form.id && user.role === '관리자' && form.status !== '폐기' && <button type="button" className="btn danger" onClick={() => setDisposing(true)}>{T('폐기 처리')}</button>}
         </form>
       </aside>
+      {disposing && (
+        <ReasonModal title={T('{no} 폐기', { no: form.asset_no })} desc={T('폐기하면 되돌릴 수 없고, 이동하거나 수정할 수 없게 됩니다. 지난 기록은 그대로 남습니다.')} action={T('폐기 처리')} danger
+          onSubmit={(reason) => call('disposeEquipment', form.id, reason)}
+          onClose={(ok) => { setDisposing(false); if (ok) { setForm(EMPTY); reload(); refreshNav(); } }} />
+      )}
       {hist && <HistoryModal h={hist} onClose={() => setHist(null)} />}
     </div>
   );
@@ -237,18 +238,22 @@ function TypesTab({ user }) {
 }
 
 // ================= 봉인 =================
-function SealTab({ refreshNav }) {
+function SealTab({ user, refreshNav }) {
   const [kind, setKind] = useState('');
   const [events, reloadEvents] = useLoad('sealEvents', [{ kind }]);
+  const [releases, reloadReleases] = useLoad('sealEvents', [{ kind: '해제' }]);
+  const [dups, reloadDups] = useLoad('sealDuplicates');
   const [equip, reloadEquip] = useLoad('equipment', [{}]);
+  const [fix, setFix] = useState(null); // 정정 중인 부착 기록
   const [mode, setMode] = useState('attach');
   const [run, busy] = useAction();
+  const admin = user.role === '관리자';
   const unsealed = (equip || []).filter((e) => !e.seal_no);
   const sealed = (equip || []).filter((e) => e.seal_no);
   const [a, setA] = useState({ equipId: '', sealNo: '', eventDate: today(), memo: '' });
   const [r, setR] = useState({ equipId: '', approvedDate: today(), eventDate: today(), reason: '', approved: false });
-  const lastSeal = (id) => (events || []).find((s) => s.equip_id === Number(id) && s.kind === '해제');
-  const reload = () => { reloadEvents(); reloadEquip(); refreshNav(); };
+  const lastSeal = (id) => (releases || []).find((s) => s.equip_id === Number(id));
+  const reload = () => { reloadEvents(); reloadReleases(); reloadDups(); reloadEquip(); refreshNav(); };
 
   const attach = async (ev) => {
     ev.preventDefault();
@@ -278,6 +283,15 @@ function SealTab({ refreshNav }) {
           </div>
         </section>
       )}
+      {dups?.length > 0 && (
+        <section className="alert" aria-label={T('겹치는 봉인번호')}>
+          <div style={{ flex: '1 1 260px' }}>
+            <h2>{T('겹치는 봉인번호 {n}건', { n: dups.length })}</h2>
+            <p style={{ fontSize: 13, marginTop: 2 }}>{T('실제 봉인을 확인한 뒤, 잘못 입력한 쪽을 아래 봉인 이력에서 정정하세요.')}</p>
+          </div>
+          <div className="row">{dups.map((d) => <span key={d.seal_no} className="chip" style={{ background: '#fff', borderColor: 'var(--alert-line)' }}><strong>{d.seal_no}</strong> {d.assets}</span>)}</div>
+        </section>
+      )}
       <div className="split">
         <section className="card grow" aria-label={T('봉인 이력')}>
           <div className="card-head">
@@ -288,13 +302,14 @@ function SealTab({ refreshNav }) {
           </div>
           <div className="scroll-x">
             <table className="grid" style={{ minWidth: 640 }}>
-              <thead><tr><th>{T('일자')}</th><th>{T('관리번호')}</th><th>{T('종류')}</th><th>{T('구분')}</th><th>{T('봉인번호')}</th><th>{T('사유, 메모')}</th><th>{T('등록자')}</th></tr></thead>
+              <thead><tr><th>{T('일자')}</th><th>{T('관리번호')}</th><th>{T('종류')}</th><th>{T('구분')}</th><th>{T('봉인번호')}</th><th>{T('사유, 메모')}</th><th>{T('등록자')}</th>{admin && <th><span className="sr">{T('작업')}</span></th>}</tr></thead>
               <tbody>{(events || []).map((s) => (
                 <tr key={s.id}>
                   <td className="nowrap muted">{s.event_date}</td><td className="num">{s.asset_no}</td><td>{T(s.type_name)}</td>
                   <td><Pill value={s.kind} /></td><td style={{ fontWeight: 600 }}>{s.seal_no}</td>
                   <td className="ellipsis muted" title={s.reason || s.memo}>{s.kind === '해제' && s.approved_date ? T('승인 {date} ', { date: s.approved_date }) : ''}{s.reason || s.memo}</td>
-                  <td>{s.user_name}</td>
+                  <td className="nowrap">{s.user_name}</td>
+                  {admin && <td style={{ textAlign: 'right' }}>{s.kind !== '해제' && <button className="btn sm" onClick={() => setFix({ ...s, no: s.seal_no, date: s.event_date })}>{T('정정')}</button>}</td>}
                 </tr>
               ))}</tbody>
             </table>
@@ -343,6 +358,17 @@ function SealTab({ refreshNav }) {
           )}
         </aside>
       </div>
+      {fix && (
+        <ReasonModal title={T('{no} 봉인 정정', { no: fix.asset_no })} action={T('정정')}
+          desc={T('번호나 일자를 잘못 입력했을 때만 쓰세요. 봉인이 실제로 바뀌었다면 해제와 재발급을 등록해야 합니다.')}
+          onSubmit={(reason) => call('correctSeal', { eventId: fix.id, sealNo: fix.no, eventDate: fix.date }, reason)}
+          onClose={(ok) => { setFix(null); if (ok) reload(); }}>
+          <div className="grid2">
+            <Field label={T('봉인번호')}><input value={fix.no} onChange={(e) => setFix({ ...fix, no: e.target.value })} required /></Field>
+            <Field label={T('부착일자')}><input type="date" value={fix.date} onChange={(e) => setFix({ ...fix, date: e.target.value })} required /></Field>
+          </div>
+        </ReasonModal>
+      )}
     </>
   );
 }

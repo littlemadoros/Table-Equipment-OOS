@@ -68,7 +68,7 @@ export default function Reports({ user }) {
           )}
           {kind === 'move' && <MoveDoc f={period} printed={printed} setCsv={setCsv} />}
           {kind === 'repair' && <RepairDoc f={period} printed={printed} setCsv={setCsv} />}
-          {kind === 'status' && <StatusDoc printed={printed} setCsv={setCsv} />}
+          {kind === 'status' && <StatusDoc f={period} printed={printed} setCsv={setCsv} />}
           {kind === 'seal' && <SealDoc f={period} printed={printed} setCsv={setCsv} />}
           {kind === 'card' && <CardDoc id={cardId} printed={printed} setCsv={setCsv} />}
           {kind === 'disposed' && <DisposedDoc printed={printed} setCsv={setCsv} />}
@@ -130,8 +130,8 @@ function RepairDoc({ f, printed, setCsv }) {
   );
 }
 
-function StatusDoc({ printed, setCsv }) {
-  const [rows] = useLoad('statusReport');
+function StatusDoc({ f, printed, setCsv }) {
+  const [rows] = useLoad('statusReport', [{ typeId: f.typeId }]);
   const data = (rows || []).map((r) => ({ ...r, total: r.inuse + r.repair + r.store }));
   const max = Math.max(1, ...data.map((d) => d.total));
   const sum = data.reduce((s, d) => ({ inuse: s.inuse + d.inuse, repair: s.repair + d.repair, store: s.store + d.store, total: s.total + d.total, unsealed: s.unsealed + d.unsealed }), { inuse: 0, repair: 0, store: 0, total: 0, unsealed: 0 });

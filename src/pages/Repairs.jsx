@@ -3,13 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import React, { useEffect, useState } from 'react';
 import { call, fromLocal, nowLocal, today } from '../api.js';
-import { Field, Modal, useAction, useLoad } from '../ui.jsx';
+import { Field, Modal, ReasonModal, useAction, useLoad } from '../ui.jsx';
 import { t as T } from '../i18n.js';
 
 const COLS = [['접수', '#C26A1B'], ['진행', '#B7862E'], ['완료', '#2F6B4F']];
 const won = (n) => T('{n}원', { n: Number(n || 0).toLocaleString('ko-KR') });
 
-export default function Repairs({ params, refreshNav }) {
+export default function Repairs({ user, params, refreshNav }) {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [all, reload] = useLoad('repairs', [{}]);
   const [creating, setCreating] = useState(false);
@@ -66,7 +66,7 @@ export default function Repairs({ params, refreshNav }) {
         ))}
       </div>
       {creating && <CreateRepair initial={params?.equipId} onClose={() => setCreating(false)} onDone={() => { setCreating(false); refresh(); }} />}
-      {open && <RepairDetail r={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); refresh(); }} />}
+      {open && <RepairDetail r={open} admin={user.role === '관리자'} onClose={() => setOpen(null)} onDone={() => { setOpen(null); refresh(); }} />}
     </>
   );
 }
@@ -107,7 +107,9 @@ function CreateRepair({ initial, onClose, onDone }) {
   );
 }
 
-function RepairDetail({ r, onClose, onDone }) {
+function RepairDetail({ r, admin, onClose, onDone }) {
+  const [fixing, setFixing] = useState(false);
+  const [asking, setAsking] = useState(false); // 사유를 묻는 중
   const [users] = useLoad('users');
   const [f, setF] = useState({ fault: r.fault, result: r.result || '', vendor: r.vendor || '', cost: r.cost || 0, assigneeId: r.assignee_id ? String(r.assignee_id) : '', doneAt: nowLocal() });
   const [run, busy] = useAction();
@@ -115,10 +117,17 @@ function RepairDetail({ r, onClose, onDone }) {
   const payload = (extra = {}) => ({ id: r.id, ...f, cost: Number(f.cost) || 0, assigneeId: f.assigneeId ? Number(f.assigneeId) : null, ...extra });
   const save = async (status) => { if (await run(() => call('updateRepair', payload({ status })), status === '진행' ? T('진행으로 바꿨습니다.') : T('저장했습니다.'))) onDone(); };
   const complete = async () => { if (await run(() => call('completeRepair', payload({ doneAt: fromLocal(f.doneAt) })), T('수리를 완료했습니다. 장비는 창고로 돌아갑니다.'))) onDone(); };
+  if (asking) {
+    return closed
+      ? <ReasonModal title={T('{no} 수리 정정', { no: r.asset_no })} desc={T('고친 내용은 장애일지에 바로 반영되고, 고치기 전 내용은 변경 기록에 남습니다.')} action={T('정정')}
+          onSubmit={(reason) => call('correctRepair', payload(), reason)} onClose={(ok) => (ok ? onDone() : setAsking(false))} />
+      : <ReasonModal title={T('{no} 수리 접수 취소', { no: r.asset_no })} desc={T('잘못 접수한 수리를 취소합니다. 장비가 접수하기 전 장소로 돌아가고, 장애일지에서 빠집니다.')} action={T('접수 취소')} danger
+          onSubmit={(reason) => call('cancelRepair', r.id, reason)} onClose={(ok) => (ok ? onDone() : setAsking(false))} />;
+  }
   return (
     <Modal title={T('{no} 수리 ({status})', { no: r.asset_no, status: T(r.status) })} onClose={onClose}>
       <p className="muted">{T(r.type_name)}, {T('발생 {at}', { at: r.occurred_at })}{r.from_name ? `, ${T('{loc}에서 회수', { loc: T(r.from_name) })}` : ''}{closed ? `, ${T('완료 {at}', { at: r.done_at })}` : ''}</p>
-      <fieldset disabled={closed} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <fieldset disabled={closed && !fixing} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <Field label={T('장애 내용')}><textarea rows="2" value={f.fault} onChange={(e) => setF({ ...f, fault: e.target.value })} /></Field>
         <Field label={T('조치 결과')}><textarea rows="3" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })} placeholder={T('완료하려면 조치 결과를 입력하세요')} /></Field>
         <div className="grid2">
@@ -132,8 +141,14 @@ function RepairDetail({ r, onClose, onDone }) {
           {!closed && <Field label={T('완료 일시')}><input type="datetime-local" value={f.doneAt} onChange={(e) => setF({ ...f, doneAt: e.target.value })} /></Field>}
         </div>
       </fieldset>
+      {closed && admin && (
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          {fixing ? <button className="btn primary" onClick={() => setAsking(true)}>{T('정정 내용 저장')}</button> : <button className="btn" onClick={() => setFixing(true)}>{T('내용 정정')}</button>}
+        </div>
+      )}
       {!closed && (
         <div className="row">
+          {admin && <button className="btn danger" disabled={busy} onClick={() => setAsking(true)}>{T('접수 취소')}</button>}
           <button className="btn" disabled={busy} onClick={() => save()}>{T('저장')}</button>
           {r.status === '접수' && <button className="btn outline" disabled={busy} onClick={() => save('진행')}>{T('진행으로 변경')}</button>}
           <button className="btn primary" disabled={busy} onClick={complete} style={{ marginLeft: 'auto' }}>{T('완료 처리')}</button>

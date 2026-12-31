@@ -1,7 +1,7 @@
 {
   "name": "table-equip",
   "productName": "테이블 장비 관리",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "카지노 테이블 장비(슈, 셔플러) 관리 시스템",
   "author": "TheFineSoft <littlemadoros@makerjeju.com>",
   "main": "electron/main.cjs",
@@ -9,6 +9,7 @@
     "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env VITE_DEV=1 electron .\"",
     "build": "vite build",
     "start": "electron .",
+    "test": "cross-env ELECTRON_RUN_AS_NODE=1 electron test/rules.test.cjs",
     "dist": "vite build && electron-builder --win --x64",
     "postinstall": "electron-builder install-app-deps"
   },

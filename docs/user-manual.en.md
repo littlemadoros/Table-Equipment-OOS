@@ -3,7 +3,7 @@
 [한국어](사용설명서.md) | **English**
 
 A program for recording the registration, seals, moves, repairs and placement of casino table equipment (card shoes and shufflers) on a single PC.
-This manual covers v1.1.0.
+This manual covers v1.2.0.
 
 ## Contents
 
@@ -25,7 +25,7 @@ This manual covers v1.1.0.
 
 ### Portable executable
 
-1. Download `TableEquip-1.1.0-portable.exe` from the [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases) page.
+1. Download `TableEquip-1.2.0-portable.exe` from the [Releases](https://github.com/littlemadoros/Table-Equipment-OOS/releases) page.
 2. Put it in any folder and double-click it. There is no installation step.
 3. It needs no internet connection, so it works on closed-network PCs as is.
 
@@ -37,6 +37,16 @@ This manual covers v1.1.0.
 - Automatic backups: `Documents\TableEquip\backup` (can be changed in Settings)
 
 Data is stored at the paths above, not next to the executable. Copying only the executable to another PC does not move the data; use [Backup & restore](#backup--restore) for that.
+
+### Upgrading from v1.1
+
+1. Close the old program. It makes an automatic backup as it closes.
+2. Run the new executable. Your data is converted automatically and you can carry on.
+3. The original is kept next to the database as `table-equipment.db.before-v1.2-…`.
+
+> Do not open the data with v1.1 again after upgrading. The old version cannot tell which records were canceled.
+>
+> Names and departments changed before the upgrade cannot be recovered. Old records take the values at the time of conversion and no longer change after that.
 
 ---
 
@@ -53,7 +63,7 @@ Data is stored at the paths above, not next to the executable. Copying only the 
 
 | Role | What they can do |
 |---|---|
-| Administrator | Everything: equipment types, locations, users, backup and restore, disposing of equipment, editing the floor plan layout |
+| Administrator | Everything: equipment types, locations, users, backup and restore, disposing of equipment, editing the floor plan layout, canceling and correcting records, viewing the change log |
 | Staff | Register and edit equipment, register seals, moves and repairs, print reports |
 
 ---
@@ -80,7 +90,7 @@ Shows the equipment list and the registration form.
 **Register new equipment**
 
 1. Choose the **Equipment type** on the form at the right. The asset ID is filled in automatically (e.g. SH-001, SH-002… for shufflers). You can change it.
-2. Enter the manufacturer, model, serial No. and intake date.
+2. Enter the manufacturer, model, serial No. and intake date. The same serial No. cannot be registered twice for one manufacturer.
 3. If the regulator's seal is already attached, enter the **seal No. and seal date**. If not, leave them blank and register the seal later on the Seals tab.
 4. Add notes and click **Save equipment**.
 
@@ -92,7 +102,7 @@ Shows the equipment list and the registration form.
 
 **Dispose of equipment** (administrators)
 
-- Load the unit, click **Dispose** and enter the reason.
+- Load the unit, click **Dispose** and enter the reason. Disposal cannot be undone.
 - Equipment on a table or in repair cannot be disposed of. Move it to the warehouse or complete the repair first.
 - Disposed equipment is hidden from the list; choose "Disposed" in the status filter to see it.
 
@@ -132,7 +142,15 @@ Seals are **issued and attached by the casino regulator**. The program records t
 
 > Equipment installed on a table cannot have its seal released. Move it to the warehouse or repair room first.
 
+**A seal number can be used only once.** If you enter a used number, the program names the unit it was used on and does not register it.
+
 **Seal history** lists every first seal, release and reissued seal. Filter it by kind.
+
+**Correct a seal** (administrators)
+
+- If a number or date was **typed wrong**, click **Correct** in the seal history, fix it and give a reason.
+- If the seal itself changed, do not correct it. Register a release and a reissue.
+- If numbers registered earlier are duplicated, "Duplicate seal numbers" appears at the top. Check the actual seals and correct the wrong entry.
 
 ---
 
@@ -157,6 +175,19 @@ Records of shoes and shufflers moved between tables, the warehouse and the repai
 - When the destination table already has equipment, "Also move the equipment already on that table to the warehouse" appears.
 - Leave it ticked to record both moves at once: the old unit to the warehouse and the new unit to the table.
 
+**Move time**
+
+- Times in the future or before the unit's last move are rejected. When entering moves late, register them in the order they happened.
+- Equipment cannot be placed on a table earlier than its seal date.
+
+**Cancel a move** (administrators)
+
+1. Click **Cancel** in the movement history and enter a reason. The button appears only on a unit's **latest move**.
+2. The unit returns to its previous location, along with any unit it replaced.
+3. Canceled moves are left out of the Gaming Equipment Movement Log. Tick **Show canceled records** to see them with the reason.
+
+Moves into and back from repair cannot be canceled here. Cancel the repair in Repairs.
+
 **Movement history** can be filtered by period, type and reason, and saved with **Export to Excel**.
 
 ---
@@ -178,6 +209,11 @@ Repairs **do not affect seals**. The board has three columns: Received → In pr
 3. When work starts, click **Mark in progress**.
 4. When it is done, enter the action taken and click **Complete**. The unit **goes back to the warehouse as Stored**.
 5. To install it on a table again, register a move.
+
+**Cancel or correct a repair** (administrators)
+
+- If a repair was registered by mistake, open the card, click **Cancel repair** and enter a reason. The unit returns to where it was and the repair is left out of the fault log.
+- A completed repair cannot be canceled. Click **Correct details** to fix the fault, action taken, assignee, vendor or cost.
 
 Changing the month at the top shows that month's received count, completed count and total repair cost. The Received and In progress columns always show every open repair regardless of the month.
 
@@ -220,6 +256,8 @@ Choose a report on the left and set the conditions to see a preview. Use the but
 - The unique No. and asset No. columns show the **asset ID**.
 - The fault log's **signature column is printed blank**. The assignee signs it by hand after printing.
 - Department and name in the fault log come from the user selected as the repair's assignee.
+- **Past records print with the values they were recorded with.** Changing an asset ID, location name or department later does not alter them.
+- Canceled moves and repairs do not appear in reports.
 - When the language is Korean, the reports print with their Korean titles (게임기구 변동 내역, 카드셔플기 및 전자슈 장애일지).
 
 ---
@@ -233,12 +271,14 @@ Choose a report on the left and set the conditions to see a preview. Use the but
 - **Unlock** releases an account locked after 5 wrong passwords.
 - **Reset password** sets the password to the user ID. A new password must be set at the next login.
 - For people who no longer use the program, clear **Active** instead of deleting them. Their name stays on past records.
+- At least one administrator must be active. The last administrator cannot be changed to Staff.
 
 ### Locations (administrators)
 
 - A location is a **Table**, **Warehouse** or **Repair Room**.
 - Tables have a floor, zone and shape (blackjack half-moon, baccarat oval, poker large oval, roulette, rectangle). Zone names are shown on the floor plan.
-- Locations with equipment or move records cannot be deleted. Set them to inactive instead.
+- Locations with equipment or move records cannot be deleted or change kind. Move the equipment out first, then clear Active.
+- At least one warehouse and one repair room must be active.
 
 ### Language
 
@@ -253,6 +293,13 @@ Choose a report on the left and set the conditions to see a preview. Use the but
 - **Back up now** creates a backup file immediately.
 - **Change folder** chooses where backups are saved. A USB drive or another disk is safer.
 - **Choose backup file** (restore) returns the data to that backup. The current data is backed up once more before restoring, and you must log in again afterwards.
+- If you pick a different kind of file or a damaged one, nothing is restored and your data stays as is. Backups made by v1.1 or earlier can be restored too.
+
+### Change log (administrators)
+
+- Shows **who changed what, when and how**: equipment edits, cancellations and corrections, disposals, changes to users, equipment types and locations, password resets and unlocks, and restores.
+- Filter by period or search text, and save with **Export to Excel**.
+- Entries cannot be edited or deleted in the program. Restoring also returns the change log to the backup's point in time, and adds one line recording the restore.
 
 ---
 
@@ -266,6 +313,8 @@ Choose a report on the left and set the conditions to see a preview. Use the but
 | A reissue must be registered after a release | Placement stays blocked until a new seal is registered |
 | Repairs are unrelated to seals | Receiving or completing a repair does not change the seal |
 | Equipment in repair is not placed | The repair must be completed before moving it to a table |
+| Seal numbers never repeat | A number that has been used cannot be registered again |
+| Past records do not change | Values are kept as recorded, and corrections go into the change log |
 
 Equipment status changes like this.
 
@@ -286,7 +335,7 @@ Equipment status changes like this.
 It is unsealed or in repair. Register its seal on the Seals tab or complete the repair.
 
 **I entered the wrong seal number.**
-Register a release on the Seals tab, then register the seal again with the correct number. The mistaken entry also stays in the history.
+An administrator clicks **Correct** in the seal history on the Seals tab, then enters the right number and a reason. The previous number stays in the change log.
 
 **I forgot the administrator password.**
 Log in with another administrator account and reset it. With only one administrator there is no way to recover it inside the program, so keep at least two administrator accounts.
